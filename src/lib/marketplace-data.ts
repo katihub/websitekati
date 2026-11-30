@@ -167,6 +167,18 @@ export async function lireAccueilMarketplace(): Promise<AccueilMarketplace> {
   }
 }
 
+/** Les offres payées et actuellement éligibles ; une panne masque entièrement la section. */
+export async function lireOffresSponsorisees(): Promise<OffreMarketplace[]> {
+  try {
+    const reponse = await fetch(`${BASE}/v1/marketplace/publicites/actives`, { headers: entetesLectureCommune(), next: { revalidate: 30 } })
+    if (!reponse.ok) return []
+    const donnees = await reponse.json() as { offres?: OffreMarketplace[] }
+    return donnees.offres ?? []
+  } catch {
+    return []
+  }
+}
+
 /** Une page de l'annuaire des boutiques : trente au plus, avec les villes pour le filtre. */
 export interface AnnuaireBoutiques {
   boutiques: BoutiqueMarketplace[]

@@ -66,6 +66,9 @@ const MAX_QTY = 99
 
 let fallback = EMPTY
 const listeners = new Set<() => void>()
+const sansAbonnement = () => () => {}
+const navigateurPret = () => true
+const serveurNonPret = () => false
 
 function readRaw(): string {
   try {
@@ -117,6 +120,8 @@ function parse(raw: string): CartLine[] {
 /* -------------------------------------------------------------------------- */
 
 export interface CartState {
+  /** Vrai une fois que le navigateur a pu relire le panier persiste. */
+  readonly ready: boolean
   readonly lines: readonly CartLine[]
   readonly count: number
   readonly subtotal: number
@@ -138,6 +143,7 @@ const CartContext = createContext<CartState | null>(null)
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const raw = useSyncExternalStore(subscribe, readRaw, () => EMPTY)
+  const ready = useSyncExternalStore(sansAbonnement, navigateurPret, serveurNonPret)
   const lines = useMemo(() => parse(raw), [raw])
 
   const [isOpen, setOpen] = useState(false)
@@ -191,6 +197,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<CartState>(
     () => ({
+      ready,
       lines,
       count: lines.reduce((total, line) => total + line.qty, 0),
       subtotal: lines.reduce((total, line) => total + line.price * line.qty, 0),
@@ -204,7 +211,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       open: () => setOpen(true),
       close: () => setOpen(false),
     }),
-    [lines, isOpen, lastAdded, add, setQty, remove, consume, vider],
+    [ready, lines, isOpen, lastAdded, add, setQty, remove, consume, vider],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

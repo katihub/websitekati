@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { MarketplaceText } from '@/lib/language'
 import { getBanners, type PublishedBanner } from '@/lib/banners'
 import { piecesDuPanel } from '@/lib/carrousel-accueil'
-import { lireAccueilMarketplace, lireCategoriesMarketplace, lireOffresMarketplace } from '@/lib/marketplace-data'
+import { lireAccueilMarketplace, lireCategoriesMarketplace, lireOffresMarketplace, lireOffresSponsorisees } from '@/lib/marketplace-data'
 import { interleaveCategoryProducts } from '@/lib/mixed-category-products'
 import { MarketplaceAvantages } from './MarketplaceAvantages'
 import { MarketplaceCategoryMenu } from './MarketplaceCategoryMenu'
@@ -173,8 +173,8 @@ function SectionHead({ title, href, label = <MarketplaceText id="viewAll" /> }: 
 }
 
 export async function MarketplaceHome() {
-  const [{ boutiques, offres }, bannieres, categories, comptes] = await Promise.all([
-    lireAccueilMarketplace(), getBanners(), lireCategoriesMarketplace(), lireOffresMarketplace({ taille: 1 }),
+  const [{ boutiques, offres }, bannieres, categories, comptes, sponsorisees] = await Promise.all([
+    lireAccueilMarketplace(), getBanners(), lireCategoriesMarketplace(), lireOffresMarketplace({ taille: 1 }), lireOffresSponsorisees(),
   ])
   // Le menu garde strictement l'ordre editorial recu de l'administration.
   // Les rayons marchands restent classes par offre pour alimenter les carrousels.
@@ -223,6 +223,8 @@ export async function MarketplaceHome() {
         </section>
       </aside>
     </div>
+
+    {sponsorisees.length ? <section className={`${styles.shell} ${styles.section}`} data-testid="sponsored-products"><SectionHead title="Produits sponsorisés" href="/catalogue" /><ProductCarouselAccueil offres={sponsorisees} label="Produits sponsorisés" sponsored /></section> : null}
 
     <section className={`${styles.shell} ${styles.section}`}><SectionHead title={<MarketplaceText id="bestSellersTitle" />} href="/catalogue" />{best.length ? <ProductCarouselAccueil offres={best} /> : <p className={styles.empty}><MarketplaceText id="offersSoon" /></p>}</section>
     {mixedCategoryProducts.length ? <section className={`${styles.shell} ${styles.section}`} data-testid="mixed-category-products"><SectionHead title={<MarketplaceText id="mixedCategoriesTitle" />} href="/catalogue" label={<MarketplaceText id="viewAllCategories" />} /><p className={styles.sectionIntro}><MarketplaceText id="mixedCategoriesText" /></p><ProductCarouselAccueil offres={mixedCategoryProducts} label="Produits de différentes catégories" showCategory /></section> : null}

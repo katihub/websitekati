@@ -44,6 +44,7 @@ async function panier(page: import('@playwright/test').Page) {
     .quand('GET', /^\/marketplace\/livraison\/tarifs-agence$/, [
       { villeDepartId: VILLE_DOUALA, villeArriveeId: VILLE_KRIBI, villeDepart: 'Douala', villeArrivee: 'Kribi', tauxBps: 500 },
     ])
+    .quand('GET', /^\/paiements\/operateurs$/, { operateurs: { orange: true, mtn: true } })
   await page.addInitScript(([o1, o2, b1, b2]) => {
     localStorage.setItem('nowtech.panier.v1', JSON.stringify([
       { slug: 'telephone', name: 'Téléphone', price: 150_000, image: null, qty: 1, offerId: o1, boutiqueId: b1, boutiqueNom: 'TechMall' },
@@ -53,6 +54,14 @@ async function panier(page: import('@playwright/test').Page) {
   await page.goto(`/marketplace/commande?articles=${O1},${O2}`)
   return api
 }
+
+test('le HTML initial prépare la commande sans annoncer à tort un panier vide', async ({ request }) => {
+  const reponse = await request.get(`/marketplace/commande?articles=${O1}`)
+  expect(reponse.ok()).toBe(true)
+  const html = await reponse.text()
+  expect(html).toContain('Préparation de votre commande')
+  expect(html).not.toContain('Aucun article sélectionné')
+})
 
 test('sans compte : retrait gratuit, agence avec sa note et le paiement complet, puis le paiement par le lien signé', async ({ page }) => {
   const simulee = await panier(page)
