@@ -1,22 +1,32 @@
 .viewport {
   margin-top: 12px;
-  overflow: hidden;
+  overflow-x: auto;
   border-radius: 11px;
+  overscroll-behavior-inline: contain;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.viewport::-webkit-scrollbar {
+  display: none;
 }
 
 .track {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   gap: 12px;
 }
 
 .card {
   display: block;
-  min-width: 0;
+  flex: 0 0 calc((100% - 36px) / 4);
+  min-width: calc((100% - 36px) / 4);
   overflow: hidden;
   border-radius: 11px;
   background: #eef3f9;
   box-shadow: 0 6px 20px #071d4c0d;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 
 .card picture {
@@ -42,33 +52,27 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .viewport {
     margin-top: 10px;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-
-  .viewport::-webkit-scrollbar {
-    display: none;
   }
 
   .track {
-    display: flex;
     gap: 9px;
   }
 
   .card {
-    flex: 0 0 88%;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
+    flex-basis: calc((100% - 9px) / 2);
+    min-width: calc((100% - 9px) / 2);
     border-radius: 9px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .viewport {
+    scroll-behavior: auto;
+  }
+
   .card img {
     transition: none;
   }

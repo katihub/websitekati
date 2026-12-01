@@ -167,6 +167,26 @@ const MEDIAS_ACCUEIL_PAR_DEFAUT: PublishedBanner[] = [
     id: 'media-accueil-mode',
     emplacement: 'media_accueil',
   },
+  {
+    ...PROMOS_KATIMARKET[4]!,
+    id: 'media-accueil-electromenager',
+    emplacement: 'media_accueil',
+  },
+  {
+    ...PROMOS_KATIMARKET[0]!,
+    id: 'media-accueil-alimentation',
+    emplacement: 'media_accueil',
+  },
+  {
+    ...PROMOS_KATIMARKET[1]!,
+    id: 'media-accueil-beaute',
+    emplacement: 'media_accueil',
+  },
+  {
+    ...PROMOS_KATIMARKET[2]!,
+    id: 'media-accueil-bricolage',
+    emplacement: 'media_accueil',
+  },
 ]
 function SectionHead({ title, href, label = <MarketplaceText id="viewAll" /> }: { title: ReactNode; href: string; label?: ReactNode }) {
   return <header className={styles.sectionHead}><h2>{title}</h2><Link href={href}>{label}<span>→</span></Link></header>
