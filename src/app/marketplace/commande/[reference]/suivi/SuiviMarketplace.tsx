@@ -11,12 +11,13 @@ import { formatKati, type KatiCommande } from '@/lib/kati'
 import { LIBELLE_MODE, type DeliveryMode } from '@/lib/modes-livraison'
 import { useJetonSuivi } from '@/lib/suivi'
 import { useMarketplaceLanguage } from '@/lib/language'
+import { libelleEtatPaiement, type ResumePaiementCommande } from '@/lib/commandes'
 
 type Evenement = { id: string; type: string; versStatut: string | null; motif: string | null; creeLe: string }
 type Ligne = { id: string; offreTitreCapture: string; quantite: number; quantiteLivree: number; quantiteRetournee: number; quantiteRemboursee: number; totalNetFcfa: number; quantiteRefusee?: number; refus?: { motif: string; remboursementDuFcfa: number; rembourseLe: string | null } | null }
 type Expedition = { id: string; reference: string; statut: string; ville: string; montantACollecterFcfa: number; livreeLe: string | null; evenements: Evenement[] }
 type SousCommande = { id: string; reference: string; statut: string; modeLivraison?: DeliveryMode; noteAgence?: string | null; boutique: { nom: string; slug: string }; lignes: Ligne[]; expeditions: Expedition[] }
-type Commande = { id: string; reference: string; statut: string; totalFermeTtc: number; acompteDu: number; acompteRecu: number; resteAPayer: number; sousCommandes: SousCommande[]; kati?: KatiCommande }
+type Commande = { id: string; reference: string; statut: string; totalFermeTtc: number; acompteDu: number; acompteRecu: number; resteAPayer: number; paiement: ResumePaiementCommande; sousCommandes: SousCommande[]; kati?: KatiCommande }
 
 /**
  * La commande : celle du compte connecte, ou, avec le jeton de son lien, une
@@ -45,6 +46,15 @@ const CATEGORIES = [
 const CATEGORY_EN: Record<(typeof CATEGORIES)[number][0], string> = {
   produit_non_conforme: 'Product not as described', produit_endommage: 'Damaged product', produit_manquant: 'Missing item',
   livraison: 'Delivery issue', remboursement: 'Refund', autre: 'Other request',
+}
+const PAYMENT_LABEL_EN: Record<ResumePaiementCommande['etatGlobal'], string> = {
+  non_demande: 'Payment not started', en_cours: 'Payment pending', acompte_paye: 'Deposit paid',
+  partiellement_paye: 'Partially paid', paye: 'Paid', echoue: 'Payment declined', rembourse: 'Refunded',
+}
+const ATTEMPT_LABEL_EN: Record<NonNullable<ResumePaiementCommande['derniereTentative']>['statut'], string> = {
+  cree: 'Payment request created', en_attente: 'Waiting for Mobile Money confirmation', reussi: 'Payment confirmed',
+  refuse: 'Payment declined. You can try again.', annule: 'Payment cancelled. You can try again.',
+  expire: 'Payment request expired. You can try again.', echoue: 'Payment failed. You can try again.',
 }
 
 const AUTEURS: Record<string, string> = { client: 'Vous', vendeur: 'La boutique', equipe: 'KatiMarket' }
@@ -198,6 +208,8 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
 
   if (chargement) return <main className="mx-auto max-w-5xl px-5 py-14"><p role="status">{en ? 'Loading order tracking…' : 'Chargement du suivi…'}</p></main>
   if (!commande) return <main className="mx-auto max-w-3xl px-5 py-14"><p role="alert">{erreur || (en ? 'Order not found.' : 'Commande introuvable.')}</p></main>
+  const lienPaiement = `/marketplace/commande/${encodeURIComponent(commande.reference)}/paiement${jeton ? `?suivi=${encodeURIComponent(jeton)}` : ''}`
+  const tentative = commande.paiement.derniereTentative
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-10 md:py-16">
@@ -205,6 +217,31 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
         <div><p className="t-label text-ink-3">{en ? 'Marketplace order tracking' : 'Suivi marketplace'}</p><h1 className="mt-2 text-h2 font-semibold text-ink">{en ? 'Order' : 'Commande'} {commande.reference}</h1><p className="mt-2 text-small text-ink-2">{en ? 'Status:' : 'Statut :'} {libelleSuivi(commande.statut, en)}</p></div>
         <div className="rounded-well bg-ink px-5 py-4 text-white"><span className="block text-micro opacity-70">{en ? 'Balance due on delivery' : 'Solde à la livraison'}</span><strong className="t-num text-h4">{formatPrice(commande.resteAPayer)}</strong></div>
       </header>
+      <section className="mt-6 rounded-well border border-rule bg-space p-5" data-testid="statut-paiement-commande">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="t-label text-ink-3">{en ? 'Payment' : 'Paiement'}</p>
+            <h2 className="mt-1 text-h4 font-semibold text-ink">
+              {en ? PAYMENT_LABEL_EN[commande.paiement.etatGlobal] : libelleEtatPaiement(commande.paiement.etatGlobal)}
+            </h2>
+            <p className="mt-2 text-small text-ink-2">
+              {en ? 'Received' : 'Reçu'} : <strong>{formatPrice(commande.paiement.recu)}</strong>
+              {' · '}{en ? 'Remaining' : 'Reste'} : <strong>{formatPrice(commande.paiement.resteAPayer)}</strong>
+            </p>
+            {tentative ? (
+              <p className="mt-2 text-micro text-ink-3">
+                {en ? ATTEMPT_LABEL_EN[tentative.statut] : tentative.messagePublic ?? `Tentative ${tentative.statut.replaceAll('_', ' ')}`}
+                {tentative.telephoneMasque ? ` · ${tentative.telephoneMasque}` : ''}
+              </p>
+            ) : null}
+          </div>
+          {commande.paiement.peutReessayer ? (
+            <Link href={lienPaiement} className="inline-flex min-h-11 items-center rounded-control bg-secondary px-5 text-small font-bold text-on-surface">
+              {en ? 'Resume payment' : 'Reprendre le paiement'}
+            </Link>
+          ) : null}
+        </div>
+      </section>
       {commande.kati && commande.kati.points > 0 ? (
           <p className="mt-6 rounded-well border border-rule bg-space px-4 py-3 text-small text-ink" data-testid="kati-commande">
             {en ? 'This order earned you ' : 'Cette commande vous a rapporté '}<strong>{formatKati(commande.kati.points)}</strong>{commande.kati.liberes ? (en ? ', now available' : ', déjà disponibles') : commande.kati.disponibleLe ? `${en ? ', available on ' : ', disponibles le '}${new Intl.DateTimeFormat(en ? 'en-GB' : 'fr-CM', { dateStyle: 'medium' }).format(new Date(commande.kati.disponibleLe))}` : ''}. <Link href="/compte/kati" className="text-secondary underline underline-offset-2">{en ? 'My KATI' : 'Mes KATI'}</Link>
@@ -213,7 +250,7 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
 
       {jeton ? (
         <div className="mt-6 rounded-well border border-rule bg-space px-4 py-3 text-small text-ink" data-testid="arguments-compte">
-          {en ? 'Guest order: keep the link sent by email to return to this page.' : 'Commande passée sans compte : gardez le lien reçu par e-mail, il ouvre cette page.'}{commande.acompteRecu < commande.acompteDu ? <> <Link href={`/marketplace/commande/${encodeURIComponent(commande.reference)}/paiement?suivi=${encodeURIComponent(jeton)}`} className="text-secondary underline underline-offset-2">{en ? 'Pay for this order' : 'Régler la commande'}</Link>.</> : null} {en ? 'With a KatiMarket account, you earn KATI on every order, save your addresses, and can report issues online.' : 'Avec un compte KatiMarket, vous gagnez des KATI sur chaque commande, vous retrouvez vos adresses et vous pouvez signaler un problème en ligne.'} <Link href="/inscription" className="text-secondary underline underline-offset-2">{en ? 'Create an account' : 'Créer un compte'}</Link>
+          {en ? 'Guest order: keep the link sent by email to return to this page.' : 'Commande passée sans compte : gardez le lien reçu par e-mail, il ouvre cette page.'} {en ? 'With a KatiMarket account, you earn KATI on every order, save your addresses, and can report issues online.' : 'Avec un compte KatiMarket, vous gagnez des KATI sur chaque commande, vous retrouvez vos adresses et vous pouvez signaler un problème en ligne.'} <Link href="/inscription" className="text-secondary underline underline-offset-2">{en ? 'Create an account' : 'Créer un compte'}</Link>
         </div>
       ) : null}
       {erreur ? <p className="mt-5 rounded-well border border-warn p-3 text-small text-warn" role="alert">{erreur}</p> : null}

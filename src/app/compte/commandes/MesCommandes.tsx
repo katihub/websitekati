@@ -7,6 +7,7 @@ import { ErreurApi, api, apiDisponible } from '@/lib/api'
 import { useAccount } from '@/lib/account'
 import {
   type CommandeResume,
+  libelleEtatPaiement,
   libelleRemise,
   libelleStatut,
   tonStatut,
@@ -102,7 +103,9 @@ export function MesCommandes() {
       {etat.commandes.map((c) => (
         <li key={c.id}>
           <Link
-            href={`/commande/${encodeURIComponent(c.reference)}`}
+            href={c.origine === 'marketplace'
+              ? `/marketplace/commande/${encodeURIComponent(c.reference)}/suivi`
+              : `/commande/${encodeURIComponent(c.reference)}`}
             className="press flex items-center justify-between gap-3 rounded-well border border-rule px-4 py-3 transition-colors hover:border-ink"
           >
             <span className="min-w-0">
@@ -120,6 +123,9 @@ export function MesCommandes() {
               >
                 {en ? STATUS_EN[c.statut] : libelleStatut(c.statut)}
               </span>
+              <span className={`text-micro font-semibold ${c.paiement.etatGlobal === 'echoue' ? 'text-warn' : 'text-ink-3'}`}>
+                {en ? PAYMENT_EN[c.paiement.etatGlobal] : libelleEtatPaiement(c.paiement.etatGlobal)}
+              </span>
               <span className="t-num text-small text-ink-2">{formatPrice(totalAffiche(c))}</span>
             </span>
           </Link>
@@ -136,6 +142,10 @@ const STATUS_EN: Record<CommandeResume['statut'], string> = {
 }
 const DELIVERY_EN: Record<CommandeResume['modeRemise'], string> = {
   retrait: 'Store pickup', domicile: 'Home delivery', agence: 'Agency shipping',
+}
+const PAYMENT_EN: Record<CommandeResume['paiement']['etatGlobal'], string> = {
+  non_demande: 'Payment not started', en_cours: 'Payment pending', acompte_paye: 'Deposit paid',
+  partiellement_paye: 'Partially paid', paye: 'Paid', echoue: 'Payment declined', rembourse: 'Refunded',
 }
 
 function pastille(ton: 'neutre' | 'progres' | 'succes' | 'alerte'): string {

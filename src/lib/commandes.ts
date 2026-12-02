@@ -33,6 +33,35 @@ export type StatutCommande =
   | 'annulee'
   | 'close'
 
+export type EtatPaiementCommande =
+  | 'non_demande'
+  | 'en_cours'
+  | 'acompte_paye'
+  | 'partiellement_paye'
+  | 'paye'
+  | 'echoue'
+  | 'rembourse'
+
+export interface ResumePaiementCommande {
+  readonly etatGlobal: EtatPaiementCommande
+  readonly mode: 'acompte' | 'complet' | null
+  readonly total: number
+  readonly duMaintenant: number
+  readonly recu: number
+  readonly resteAPayer: number
+  readonly payeLe: string | null
+  readonly peutReessayer: boolean
+  readonly derniereTentative: {
+    readonly statut: 'cree' | 'en_attente' | 'reussi' | 'refuse' | 'annule' | 'expire' | 'echoue'
+    readonly raisonCode: string | null
+    readonly messagePublic: string | null
+    readonly montant: number
+    readonly operateur: string | null
+    readonly telephoneMasque: string | null
+    readonly demandeeLe: string
+  } | null
+}
+
 export interface LigneCommande {
   readonly id: string
   readonly rang: number
@@ -69,6 +98,7 @@ export interface Commande {
 export interface CommandeResume {
   readonly id: string
   readonly reference: string
+  readonly origine: 'nowtech' | 'marketplace'
   readonly statut: StatutCommande
   readonly modeRemise: ModeRemise
   readonly modePaiementSouhaite: ModePaiement
@@ -76,11 +106,26 @@ export interface CommandeResume {
   readonly totalFermeTtc: number | null
   readonly resteAPayer: number
   readonly statutPaiement: 'en_attente' | 'paye' | 'rembourse'
+  readonly paiement: ResumePaiementCommande
   readonly confirmeParClient: boolean
   readonly motifCloture: string | null
   readonly creeLe: string
   readonly closeLe: string | null
   readonly _count?: { lignes: number }
+}
+
+const LIBELLES_ETAT_PAIEMENT: Record<EtatPaiementCommande, string> = {
+  non_demande: 'Paiement non commencé',
+  en_cours: 'Paiement en cours',
+  acompte_paye: 'Acompte payé',
+  partiellement_paye: 'Partiellement payé',
+  paye: 'Payé',
+  echoue: 'Paiement refusé',
+  rembourse: 'Remboursé',
+}
+
+export function libelleEtatPaiement(etat: EtatPaiementCommande): string {
+  return LIBELLES_ETAT_PAIEMENT[etat]
 }
 
 /** Le total à afficher : le facturable prime, puis le ferme, puis l'estimé. */
