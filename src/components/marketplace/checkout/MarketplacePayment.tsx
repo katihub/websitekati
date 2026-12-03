@@ -106,7 +106,8 @@ export function MarketplacePayment({
       abort.abort();
     };
   }, [transaction, path, jeton]);
-  const paid = Boolean(order && order.acompteRecu >= order.acompteDu);
+  const paiementLivraison = order?.modePaiementMarketplace === "livraison";
+  const paid = Boolean(order && (paiementLivraison || order.acompteRecu >= order.acompteDu));
   const complet = order?.modePaiementMarketplace === "complet";
   // Une commande dont les KATI couvrent l'acompte est confirmee sans paiement en ligne.
   const parKati = Boolean(
@@ -178,7 +179,9 @@ export function MarketplacePayment({
       <div className={styles.shell}>
         <CheckoutHeading
           title={
-            paid
+            paiementLivraison
+              ? "Commande confirmée"
+              : paid
               ? parKati
                 ? "Commande confirmée, merci."
                 : complet
@@ -189,7 +192,9 @@ export function MarketplacePayment({
                 : "Régler mon acompte"
           }
           subtitle={
-            complet
+            paiementLivraison
+              ? `Commande ${reference} · Le montant total sera réglé à la livraison.`
+              : complet
               ? `Commande ${reference} · Tout se règle maintenant : rien à payer au livreur.`
               : `Commande ${reference} · Le solde et les frais de livraison seront réglés à la livraison.`
           }
@@ -219,7 +224,9 @@ export function MarketplacePayment({
               <section className={styles.panel}>
                 <h2>
                   <ShopIcon name="shield" />
-                  {paid
+                  {paiementLivraison
+                    ? "Paiement prévu à la livraison"
+                    : paid
                     ? parKati
                       ? "Votre acompte est réglé en KATI"
                       : complet
@@ -235,12 +242,16 @@ export function MarketplacePayment({
                       <ShopIcon name="check" />
                       <div>
                         <b data-testid="paiement-recu">
-                          {parKati
+                          {paiementLivraison
+                            ? `${money(order.resteAPayer)} à régler à la livraison`
+                            : parKati
                             ? `${money(order.remiseKatiFcfa ?? 0)} payés en KATI`
                             : `${money(order.acompteRecu)} reçus`}
                         </b>
                         <p>
-                          {order.resteAPayer > 0
+                          {paiementLivraison
+                            ? "Aucune avance n’est requise. La boutique peut préparer votre commande."
+                            : order.resteAPayer > 0
                             ? "Votre commande est confirmée. Le solde reste dû à la livraison."
                             : "Votre commande est entièrement réglée : rien à payer au livreur."}
                         </p>

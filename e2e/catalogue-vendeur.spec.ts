@@ -44,6 +44,18 @@ const offre = {
   stock: { quantite: 5, quantiteReservee: 1 }, revisions: [revision],
 }
 
+test('le vendeur filtre ses produits par catégorie', async ({ page }) => {
+  const mixeur = { ...produit, id: '00000000-0000-4000-8000-000000000299', slug: 'mixeur', nom: 'Mixeur', marque: 'Kati', categorie: 'Maison' }
+  api = (await espaceVendeur(page, []))
+    .quand('GET', new RegExp(`^/marketplace/boutiques/${B}/propositions-produits$`), [produit, mixeur])
+
+  await page.goto('/espace-vendeur')
+  await page.getByRole('button', { name: 'Produits', exact: true }).click()
+  await page.getByLabel('Filtrer par catégorie').selectOption('Maison')
+  await expect(page.getByText('Mixeur', { exact: true })).toBeVisible()
+  await expect(page.getByText('Samsung Galaxy A15', { exact: true })).toHaveCount(0)
+})
+
 test('alerte le vendeur et ouvre les produits lorsqu’une fiche est sans image', async ({ page }) => {
   api = (await espaceVendeur(page, []))
     .quand('GET', new RegExp(`^/marketplace/boutiques/${B}/propositions-produits$`), [{ ...produit, sansImage: true }])

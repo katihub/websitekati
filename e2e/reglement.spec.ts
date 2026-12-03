@@ -71,6 +71,14 @@ test('l’acompte, l’assurance décochée par défaut, l’installation et le 
   await expect(page.getByTestId('recap-maintenant')).toContainText(montant(307_500))
 })
 
+test('le paiement total a la livraison ne demande aucune avance', async ({ page }) => {
+  await jusquaLaRevue(page)
+  await page.getByTestId(`option-installation-${CATEGORIE}`).check()
+  await page.getByLabel(/Tout payer à la livraison/).check()
+  await expect(page.getByTestId('a-payer-maintenant')).toContainText(montant(0))
+  await expect(page.getByTestId('a-payer-livraison')).toContainText(montant(298_000 + 2_000 + 7_500))
+})
+
 const commande = (surcharge: Record<string, unknown>) => ({
   id: 'c1', reference: 'CM-REG123', statut: 'confirmee', totalFermeTtc: 298_000, fraisLivraison: 2_000,
   acompteDu: 0, acompteRecu: 0, resteAPayer: 0, modePaiementMarketplace: 'acompte', assuranceFcfa: 0, installationFcfa: 0, katiUtilises: 0, remiseKatiFcfa: 0,

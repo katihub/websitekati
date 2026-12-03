@@ -8,7 +8,7 @@ import { estimatedDeposit } from './marketplace-checkout'
  * change entre-temps), c'est son montant qui est demande au paiement.
  */
 
-export type ModePaiement = 'acompte' | 'complet'
+export type ModePaiement = 'acompte' | 'complet' | 'livraison'
 
 export type OptionsServices = {
   assurance: { active: boolean; tauxBps: number }
@@ -39,16 +39,17 @@ export function estimerReglement(entree: {
   acompteProduitsFcfa?: number
 }): EstimationReglement {
   const complet = entree.mode === 'complet'
+  const livraison = entree.mode === 'livraison'
   const services = entree.assuranceFcfa + entree.installationFcfa
   const minimumAcompte = estimatedDeposit(entree.produitsFcfa)
   const acompteChoisi = Number.isSafeInteger(entree.acompteProduitsFcfa)
     ? Math.min(entree.produitsFcfa, Math.max(minimumAcompte, entree.acompteProduitsFcfa!))
     : minimumAcompte
-  const payesAvance = complet ? entree.produitsFcfa : Math.max(acompteChoisi, entree.remiseKatiFcfa)
+  const payesAvance = complet ? entree.produitsFcfa : livraison ? entree.remiseKatiFcfa : Math.max(acompteChoisi, entree.remiseKatiFcfa)
   return {
     produitsPayesAvanceFcfa: payesAvance,
-    aPayerMaintenantFcfa: payesAvance - entree.remiseKatiFcfa + services + (complet ? entree.fraisFcfa : 0),
-    aPayerLivraisonFcfa: entree.produitsFcfa - payesAvance + (complet ? 0 : entree.fraisFcfa),
+    aPayerMaintenantFcfa: livraison ? 0 : payesAvance - entree.remiseKatiFcfa + services + (complet ? entree.fraisFcfa : 0),
+    aPayerLivraisonFcfa: entree.produitsFcfa - payesAvance + (complet ? 0 : entree.fraisFcfa) + (livraison ? services : 0),
     assuranceFcfa: entree.assuranceFcfa,
     installationFcfa: entree.installationFcfa,
     remiseKatiFcfa: entree.remiseKatiFcfa,

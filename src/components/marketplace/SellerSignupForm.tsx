@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { quartiersDe, useLocalites } from '@/lib/localites'
+import { quartiersDe, trierNomsLocalites, useLocalites } from '@/lib/localites'
 import { CHOIX_VENDEUR, LIBELLE_MODE, MODES_LIVRAISON, type DeliveryMode } from '@/lib/modes-livraison'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -48,7 +48,7 @@ export function SellerSignupForm() {
   const [showPassword, setShowPassword] = useState(false)
   const slug = slugify(values.shop)
   const localites = useLocalites()
-  const villes = [...new Set([...localites.map(l => l.ville), ...cities, ...values.cities])]
+  const villes = trierNomsLocalites([...localites.map(l => l.ville), ...cities, ...values.cities])
   const quartiersResidence = quartiersDe(localites, values.residenceCity)
   const { categories: arbreCategories, erreur: erreurCategories, reessayer: relireCategories } = useCategoriesMarketplace()
   // Les grandes familles seulement : le detail des sous-categories ralentissait les candidats.

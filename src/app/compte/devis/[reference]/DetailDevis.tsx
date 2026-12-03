@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { normalisePhone, useAccount } from '@/lib/account'
 import { ErreurApi, api, apiDisponible, telechargerApi } from '@/lib/api'
 import { LIBELLES_DEVIS, LIBELLES_PARTIE, dateCourte, fcfa, type DevisMarketplace, type PartieDevis } from '@/lib/devis-marketplace'
-import { useLocalites } from '@/lib/localites'
+import { trierNomsLocalites, useLocalites } from '@/lib/localites'
 import { LIBELLE_MODE, livraisonADomicile, type DeliveryMode } from '@/lib/modes-livraison'
 import { memoriserSuivi, useJetonSuivi } from '@/lib/suivi'
 import { useMarketplaceLanguage } from '@/lib/language'
@@ -80,7 +80,7 @@ export function DetailDevis({ reference, sansCompte = false, jetonUrl }: { refer
   // Seule une livraison a domicile depend des villes desservies ; le retrait et l'agence vont partout.
   const aDomicile = choisies.some((p) => livraisonADomicile(modeDe(p)))
   const communes = intersection(choisies.filter((p) => livraisonADomicile(modeDe(p))).map((p) => p.livraison.villes))
-  const villes = aDomicile ? communes : [...new Set([...localites.map((l) => l.ville), ...choisies.flatMap((p) => p.livraison.villes)])]
+  const villes = trierNomsLocalites(aDomicile ? communes : [...localites.map((l) => l.ville), ...choisies.flatMap((p) => p.livraison.villes)])
   const enAgence = choisies.some((p) => modeDe(p) === 'agence')
   const ville = villes.includes(adresse.ville) ? adresse.ville : villes[0] ?? ''
   const villeLocalite = localites.find(localite => localite.ville.toLocaleLowerCase('fr') === ville.toLocaleLowerCase('fr')) ?? null

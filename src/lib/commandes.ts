@@ -44,7 +44,7 @@ export type EtatPaiementCommande =
 
 export interface ResumePaiementCommande {
   readonly etatGlobal: EtatPaiementCommande
-  readonly mode: 'acompte' | 'complet' | null
+  readonly mode: 'acompte' | 'complet' | 'livraison' | null
   readonly total: number
   readonly duMaintenant: number
   readonly recu: number
@@ -126,6 +126,13 @@ const LIBELLES_ETAT_PAIEMENT: Record<EtatPaiementCommande, string> = {
 
 export function libelleEtatPaiement(etat: EtatPaiementCommande): string {
   return LIBELLES_ETAT_PAIEMENT[etat]
+}
+
+export function libelleModeReglement(mode: ResumePaiementCommande['mode']): string {
+  if (mode === 'livraison') return 'Paiement total à la livraison'
+  if (mode === 'complet') return 'Paiement complet en ligne'
+  if (mode === 'acompte') return 'Acompte puis solde à la livraison'
+  return 'Non précisé'
 }
 
 /** Le total à afficher : le facturable prime, puis le ferme, puis l'estimé. */

@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session'
 import { avecRetour, useIci } from '@/lib/retour'
 import { useAccount, normalisePhone } from '@/lib/account'
 import { enregistrerAdresse, libelleAdresse, useCarnetAdresses } from '@/lib/carnet-adresses'
-import { quartiersDe, useLocalites } from '@/lib/localites'
+import { quartiersDe, trierNomsLocalites, useLocalites } from '@/lib/localites'
 import { checkedTotal, estimatedDeposit, fraisAgencePourTrajet, groupDeliveries, livrableDans, type DeliveryGroup, type MarketplaceOrder } from '@/lib/marketplace-checkout'
 import { DESCRIPTION_MODE, LIBELLE_MODE, livraisonADomicile, type DeliveryMode } from '@/lib/modes-livraison'
 import { usePolitiqueKati } from '@/lib/kati'
@@ -82,11 +82,11 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
   const lock = useRef(false)
 
   // Les villes proposees : celles des listes KatiMarket, puis celles des offres et de la grille.
-  const villes = [...new Set([
+  const villes = trierNomsLocalites([
     ...localites.map(l => l.ville),
     ...checked.flatMap(item => item.offer?.villesLivraison ?? []),
     ...(tarifs ?? []).map(t => t.ville),
-  ])]
+  ])
   // Le carnet : l'adresse choisie, ou par defaut la premiere enregistree.
   const enregistree = adresseChoisie === NOUVELLE ? null : carnet.find(a => a.id === adresseChoisie) ?? carnet[0] ?? null
   const adresse = enregistree
@@ -216,7 +216,8 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
       cart.consume(lines)
       const jeton = 'jeton' in order && typeof order.jeton === 'string' ? order.jeton : null
       if (jeton) memoriserSuivi(order.reference, jeton)
-      router.push(`/marketplace/commande/${encodeURIComponent(order.reference)}/paiement${jeton ? `?suivi=${encodeURIComponent(jeton)}` : ''}`)
+      const destination = modePaiement === 'livraison' ? 'suivi' : 'paiement'
+      router.push(`/marketplace/commande/${encodeURIComponent(order.reference)}/${destination}${jeton ? `?suivi=${encodeURIComponent(jeton)}` : ''}`)
     } catch (cause) {
       setError(cause instanceof ErreurApi ? cause.code === 401 ? 'Votre session a expiré. Reconnectez-vous pour continuer.' : cause.message : 'La réponse n’a pas été reçue. Réessayez : une même demande ne créera pas deux commandes.')
       if (cause instanceof ErreurApi && cause.code === 409) { refresh(); void rechargerTarifs() }
@@ -310,8 +311,8 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
 
       <ReglementCommande produitsFcfa={total} options={options} disponibleKati={session ? disponibleKati : null} choix={choix} onChange={setChoix} completImpose={enAgence}/>
       <section className={styles.panel}>
-        <div className={styles.depositExplanation} data-testid="a-payer-maintenant"><b>{money(reglement.aPayerMaintenantFcfa)}</b><span>{reglement.aPayerMaintenantFcfa === 0 ? 'Rien à payer maintenant : vos KATI couvrent l’acompte. La commande sera confirmée dès son enregistrement.' : `À régler par Orange Money ou MTN Mobile Money, juste après l’enregistrement de la commande${modePaiement === 'acompte' ? ` : votre acompte de ${money(reglement.produitsPayesAvanceFcfa)} sur les produits` : ''}${reglement.assuranceFcfa + reglement.installationFcfa ? ' et les services' : ''}${reglement.remiseKatiFcfa ? `, moins ${money(reglement.remiseKatiFcfa)} payés en KATI` : ''}.`}</span></div>
-        <p data-testid="a-payer-livraison">{reglement.aPayerLivraisonFcfa ? `À la livraison : ${money(reglement.aPayerLivraisonFcfa)}${modePaiement === 'acompte' && fees ? `, dont ${money(fees)} de frais de livraison` : ''}.` : 'Rien à régler au livreur.'}</p>
+        <div className={styles.depositExplanation} data-testid="a-payer-maintenant"><b>{money(reglement.aPayerMaintenantFcfa)}</b><span>{modePaiement === 'livraison' ? 'Aucune avance : la commande est confirmée maintenant et son montant est réglé à la remise.' : reglement.aPayerMaintenantFcfa === 0 ? 'Rien à payer maintenant : vos KATI couvrent l’acompte. La commande sera confirmée dès son enregistrement.' : `À régler par Orange Money ou MTN Mobile Money, juste après l’enregistrement de la commande${modePaiement === 'acompte' ? ` : votre acompte de ${money(reglement.produitsPayesAvanceFcfa)} sur les produits` : ''}${reglement.assuranceFcfa + reglement.installationFcfa ? ' et les services' : ''}${reglement.remiseKatiFcfa ? `, moins ${money(reglement.remiseKatiFcfa)} payés en KATI` : ''}.`}</span></div>
+        <p data-testid="a-payer-livraison">{reglement.aPayerLivraisonFcfa ? `À la livraison : ${money(reglement.aPayerLivraisonFcfa)}${modePaiement !== 'complet' && fees ? `, dont ${money(fees)} de frais de livraison` : ''}.` : 'Rien à régler au livreur.'}</p>
         <label className={styles.terms}><input type="checkbox" checked={terms} onChange={event => setTerms(event.target.checked)}/><span>J’ai vérifié ma commande et j’accepte les <Link href="/conditions-generales-vente">conditions de vente</Link>.</span></label>
       </section>
       {(!loading && !serviceError ? checked.filter(item => item.issue) : []).map(item => <p role="alert" className={styles.warning} key={cartLineKey(item.line)}>{item.line.name} : {item.issue}</p>)}

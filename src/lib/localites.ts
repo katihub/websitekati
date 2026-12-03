@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react'
 
 import { api } from './api'
+import { comparerNomsLocalites, trierLocalites } from './tri-localites'
+
+export { trierLocalites, trierNomsLocalites } from './tri-localites'
 
 /**
  * LES VILLES ET QUARTIERS DES LISTES DEROULANTES, TENUS PAR KATIMARKET.
@@ -19,7 +22,7 @@ export function useLocalites(): Localite[] {
   useEffect(() => {
     const controleur = new AbortController()
     void api<Localite[]>('/marketplace/localites', { anonyme: true, signal: controleur.signal })
-      .then((valeur) => { if (!controleur.signal.aborted && Array.isArray(valeur)) setLocalites(valeur) })
+      .then((valeur) => { if (!controleur.signal.aborted && Array.isArray(valeur)) setLocalites(trierLocalites(valeur)) })
       .catch(() => { /* Les champs restent libres. */ })
     return () => controleur.abort()
   }, [])
@@ -29,5 +32,6 @@ export function useLocalites(): Localite[] {
 /** Les quartiers proposes pour une ville ; vide si la ville n'a pas de liste. */
 export function quartiersDe(localites: readonly Localite[], ville: string): QuartierLocalite[] {
   const cle = ville.trim().toLocaleLowerCase('fr')
-  return localites.find((l) => l.ville.toLocaleLowerCase('fr') === cle)?.quartiers ?? []
+  return [...(localites.find((l) => l.ville.toLocaleLowerCase('fr') === cle)?.quartiers ?? [])]
+    .sort((a, b) => comparerNomsLocalites(a.nom, b.nom))
 }

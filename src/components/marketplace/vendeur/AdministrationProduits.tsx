@@ -232,6 +232,7 @@ function ApercuProduit({ boutiqueId, produit }: { boutiqueId: string; produit: P
 function ListeProduits({ boutiqueId, produits, offres, canPublish, livraison, onRefresh, onPrix, onSupprime, onFiche, onCategories, onAjouter, onLot }: { boutiqueId: string; produits: Produit[]; offres: Offre[]; canPublish: boolean; livraison?: Livraison; onRefresh: () => Promise<void>; onPrix: (nom: string) => void; onSupprime: (nom: string) => void; onFiche: (id: string) => void; onCategories: (produit: Produit) => void; onAjouter: () => void; onLot: () => void }) {
   const [recherche, setRecherche] = useState('')
   const [statut, setStatut] = useState('tous')
+  const [categorie, setCategorie] = useState('toutes')
   const [page, setPage] = useState(1)
   const [suppression, setSuppression] = useState<string | null>(null)
   const [erreurSuppression, setErreurSuppression] = useState('')
@@ -240,13 +241,16 @@ function ListeProduits({ boutiqueId, produits, offres, canPublish, livraison, on
     offres.forEach((offre) => index.set(offre.produit.id, [...(index.get(offre.produit.id) ?? []), offre]))
     return index
   }, [offres])
+  const categories = useMemo(() => [...new Set(produits.map((produit) => cheminCategorie(produit.categorieDetail, produit.categorie) || 'À classer'))]
+    .sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base', numeric: true })), [produits])
   const filtres = useMemo(() => {
     const query = recherche.trim().toLocaleLowerCase('fr')
     return produits.filter((produit) =>
       (statut === 'tous' || produit.statut === statut)
+      && (categorie === 'toutes' || (cheminCategorie(produit.categorieDetail, produit.categorie) || 'À classer') === categorie)
       && (!query || `${produit.nom} ${produit.marque ?? ''} ${produit.categorie ?? ''}`.toLocaleLowerCase('fr').includes(query)),
     )
-  }, [produits, recherche, statut])
+  }, [produits, recherche, statut, categorie])
   const totalPages = Math.max(1, Math.ceil(filtres.length / TAILLE_PAGE_PRODUITS))
   const visibles = filtres.slice((page - 1) * TAILLE_PAGE_PRODUITS, page * TAILLE_PAGE_PRODUITS)
 
@@ -267,7 +271,7 @@ function ListeProduits({ boutiqueId, produits, offres, canPublish, livraison, on
   }
 
   return <>
-    <div className={styles.toolbar}><label className={styles.search}><span aria-hidden>⌕</span><input aria-label="Rechercher un produit" value={recherche} onChange={(event) => { setRecherche(event.target.value); setPage(1) }} placeholder="Rechercher un produit, une marque…" /></label><label className={styles.statusFilter}>Statut<select aria-label="Filtrer par statut" value={statut} onChange={(event) => { setStatut(event.target.value); setPage(1) }}><option value="tous">Tous les statuts</option>{[...new Set(produits.map((produit) => produit.statut))].map((value) => <option key={value} value={value}>{STATUTS[value] ?? value}</option>)}</select></label><button type="button" onClick={onLot} disabled={!offres.length}>Modifier prix, disponibilité et stock</button></div>
+    <div className={styles.toolbar}><label className={styles.search}><span aria-hidden>⌕</span><input aria-label="Rechercher un produit" value={recherche} onChange={(event) => { setRecherche(event.target.value); setPage(1) }} placeholder="Rechercher un produit, une marque…" /></label><label className={styles.statusFilter}>Statut<select aria-label="Filtrer par statut" value={statut} onChange={(event) => { setStatut(event.target.value); setPage(1) }}><option value="tous">Tous les statuts</option>{[...new Set(produits.map((produit) => produit.statut))].map((value) => <option key={value} value={value}>{STATUTS[value] ?? value}</option>)}</select></label><label className={styles.statusFilter}>Catégorie<select aria-label="Filtrer par catégorie" value={categorie} onChange={(event) => { setCategorie(event.target.value); setPage(1) }}><option value="toutes">Toutes les catégories</option>{categories.map((value) => <option key={value} value={value}>{value}</option>)}</select></label><button type="button" onClick={onLot} disabled={!offres.length}>Modifier prix, disponibilité et stock</button></div>
     {erreurSuppression ? <p role="alert" className={styles.errorText}>{erreurSuppression}</p> : null}
     {filtres.length ? <>
       <p className={styles.listSummary}>{filtres.length} produit(s) · page {page} sur {totalPages}</p>
@@ -279,7 +283,7 @@ function ListeProduits({ boutiqueId, produits, offres, canPublish, livraison, on
       return <tr key={produit.id} data-sans-image={produit.sansImage || undefined}><td><div className={styles.productIdentity}><ApercuProduit key={`${produit.id}:${Boolean(produit.sansImage)}`} boutiqueId={boutiqueId} produit={produit} /><div><strong>{produit.nom}</strong><small>{produit.marque || 'Marque non renseignée'}</small>{produit.sansImage ? <small className={styles.imageRequired}>Image obligatoire · invisible aux clients</small> : null}</div></div></td><td>{cheminCategorie(produit.categorieDetail, produit.categorie) || 'À classer'}</td><td><span className={styles.status} data-status={produit.statut}>{STATUTS[produit.statut] ?? produit.statut}</span>{produit.statut === 'suspendu' && produit.motifDecision ? <small className={styles.motif}>Motif : {produit.motifDecision}</small> : null}</td><td>{produitSansPrix(produit, liees) ? <AjouterPrix boutiqueId={boutiqueId} produit={produit} livraison={livraison} disabled={!canPublish || Boolean(produit.sansImage)} onEnregistre={async () => { await onRefresh(); onPrix(produit.nom) }} /> : <><b>{liees.length}</b>{prix ? <small>dès {money(prix)}</small> : <small>Aucun prix publié</small>}{stockLabel ? <small>{stockLabel}</small> : null}</>}</td><td><div className={styles.rowActions}>{EDITABLE.includes(produit.statut) ? <><button type="button" className={styles.linkButton} onClick={() => onFiche(produit.id)} disabled={Boolean(suppression)}>{produit.sansImage ? 'Ajouter une image' : 'Modifier la fiche'}</button><button type="button" className={styles.linkButton} onClick={() => onCategories(produit)} disabled={Boolean(suppression)} data-testid={`categories-${produit.slug}`}>Catégories{produit.categoriesSupplementaires?.length ? ` (${produit.categoriesSupplementaires.length + 1})` : ''}</button></> : null}<button type="button" className={styles.deleteButton} onClick={() => void supprimer(produit)} disabled={Boolean(suppression)} aria-label={`Supprimer ${produit.nom}`}>{suppression === produit.id ? 'Suppression…' : 'Supprimer'}</button></div></td></tr>
     })}</tbody></table></div>
       <div className={styles.pagination}><span>Page {page} sur {totalPages}</span><div><button type="button" aria-label="Page précédente" disabled={page === 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>←</button><button type="button" aria-label="Page suivante" disabled={page === totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>→</button></div></div>
-    </> : <div className={styles.empty}><span aria-hidden>□</span><h3>{recherche || statut !== 'tous' ? 'Aucun résultat' : 'Votre catalogue est vide'}</h3><p>{recherche || statut !== 'tous' ? 'Modifiez la recherche ou le statut sélectionné.' : 'Créez votre première fiche avec un aperçu client en direct.'}</p>{!recherche && statut === 'tous' ? <button type="button" className={styles.primary} onClick={onAjouter}>Ajouter un produit</button> : null}</div>}
+    </> : <div className={styles.empty}><span aria-hidden>□</span><h3>{recherche || statut !== 'tous' || categorie !== 'toutes' ? 'Aucun résultat' : 'Votre catalogue est vide'}</h3><p>{recherche || statut !== 'tous' || categorie !== 'toutes' ? 'Modifiez la recherche, le statut ou la catégorie sélectionnée.' : 'Créez votre première fiche avec un aperçu client en direct.'}</p>{!recherche && statut === 'tous' && categorie === 'toutes' ? <button type="button" className={styles.primary} onClick={onAjouter}>Ajouter un produit</button> : null}</div>}
   </>
 }
 

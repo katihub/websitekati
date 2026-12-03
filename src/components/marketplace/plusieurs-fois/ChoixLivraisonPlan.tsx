@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 
 import { api, ErreurApi } from '@/lib/api'
 import { formatPrice } from '@/lib/format'
-import { quartiersDe, useLocalites } from '@/lib/localites'
+import { quartiersDe, trierNomsLocalites, useLocalites } from '@/lib/localites'
 import { DESCRIPTION_MODE, LIBELLE_MODE, livraisonADomicile, type DeliveryMode } from '@/lib/modes-livraison'
 import type { PlanEchelonnement, VersementPrepare } from '@/lib/paiement-plusieurs-fois'
 import { fraisAgencePourTrajet } from '@/lib/marketplace-checkout'
@@ -22,7 +22,7 @@ export function ChoixLivraisonPlan({ plan, onPrepare }: { plan: PlanEchelonnemen
   const { tarifsAgence } = useTarifsLivraison()
   const modes = plan.livraisonsPossibles?.modes?.length ? plan.livraisonsPossibles.modes : (['katihub'] as DeliveryMode[])
   const [mode, setMode] = useState<DeliveryMode>(modes[0]!)
-  const villes = [...new Set([...localites.map((l) => l.ville), ...(plan.livraisonsPossibles?.villes ?? [])])]
+  const villes = trierNomsLocalites([...localites.map((l) => l.ville), ...(plan.livraisonsPossibles?.villes ?? [])])
   const [ville, setVille] = useState('')
   const villeChoisie = ville || villes[0] || ''
   const quartiers = quartiersDe(localites, villeChoisie)

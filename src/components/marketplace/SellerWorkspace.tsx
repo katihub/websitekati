@@ -29,7 +29,7 @@ import { raccourcisVendeur, type CibleRaccourci } from '@/lib/raccourcis-vendeur
 import { boiteBoutique, rubriqueDe } from '@/lib/notifications'
 import { libelleStatutStock, STATUTS_STOCK, type StatutStock } from '@/lib/stock'
 import { ClocheNotifications } from '@/components/notifications/ClocheNotifications'
-import { libelleEtatPaiement, type EtatPaiementCommande } from '@/lib/commandes'
+import { libelleEtatPaiement, libelleModeReglement, type EtatPaiementCommande } from '@/lib/commandes'
 
 const chargementOnglet = () => <p className={styles.dashboardEmpty}>Chargement de cette rubrique…</p>
 const EditeurFicheProduit = dynamic(() => import('./vendeur/EditeurFicheProduit').then(module => module.EditeurFicheProduit), { loading: chargementOnglet })
@@ -123,7 +123,7 @@ type ShopOrder = {
   lignesRefusables?: boolean
   paiement: {
     etatGlobal: EtatPaiementCommande
-    mode: 'acompte' | 'complet' | null
+    mode: 'acompte' | 'complet' | 'livraison' | null
     payeLe: string | null
     derniereTentative: {
       statut: string
@@ -581,7 +581,7 @@ function OrdersPanel({ shopId, listing, onRefresh }: { shopId: string; listing: 
     setLigne(null)
     await onRefresh()
   }
-  return <section className={styles.featureList}><header><h2>Commandes reçues</h2><span>{listing.total} au total · {listing.elements.length} affichée{listing.elements.length > 1 ? 's' : ''}</span></header>{message ? <p className={styles.feedback} role="status">{message}</p> : null}{listing.elements.length ? <ul>{listing.elements.map(order => <li key={order.id} data-testid={`commande-${order.reference}`}><div><strong>{order.reference}</strong><small>{new Intl.DateTimeFormat('fr-CM', { dateStyle: 'medium' }).format(new Date(order.creeLe))}</small><ul className={styles.lignesCommande}>{order.lignes.map(line => <li key={line.id}><span>{line.quantite} × {line.produitNomCapture} · {money(line.totalNetFcfa)}</span>{line.quantiteRefusee ? <em>Refusée{line.refus ? ` : ${line.refus.motif}` : ''}</em> : order.lignesRefusables ? <button type="button" className={styles.lienAction} onClick={() => { setMessage(''); setLigne({ commande: order.reference, ligne: line }) }}>Article indisponible</button> : null}</li>)}</ul><small>Produits : {money(order.totalNetProduits)} · Net vendeur prévu : {money(order.netVendeurPrevu)}</small><small>Paiement client : <strong>{libelleEtatPaiement(order.paiement.etatGlobal)}</strong>{order.paiement.mode ? ` · Mode ${order.paiement.mode}` : ''}</small>{order.paiement.derniereTentative?.messagePublic ? <em>{order.paiement.derniereTentative.messagePublic}</em> : null}</div><b data-status={order.statut}>{STATUS_LABELS[order.statut] ?? order.statut.replaceAll('_', ' ')}</b></li>)}</ul> : <p className={styles.blank}>Aucune commande pour cette boutique.</p>}
+  return <section className={styles.featureList}><header><h2>Commandes reçues</h2><span>{listing.total} au total · {listing.elements.length} affichée{listing.elements.length > 1 ? 's' : ''}</span></header>{message ? <p className={styles.feedback} role="status">{message}</p> : null}{listing.elements.length ? <ul>{listing.elements.map(order => <li key={order.id} data-testid={`commande-${order.reference}`}><div><strong>{order.reference}</strong><small>{new Intl.DateTimeFormat('fr-CM', { dateStyle: 'medium' }).format(new Date(order.creeLe))}</small><ul className={styles.lignesCommande}>{order.lignes.map(line => <li key={line.id}><span>{line.quantite} × {line.produitNomCapture} · {money(line.totalNetFcfa)}</span>{line.quantiteRefusee ? <em>Refusée{line.refus ? ` : ${line.refus.motif}` : ''}</em> : order.lignesRefusables ? <button type="button" className={styles.lienAction} onClick={() => { setMessage(''); setLigne({ commande: order.reference, ligne: line }) }}>Article indisponible</button> : null}</li>)}</ul><small>Produits : {money(order.totalNetProduits)} · Net vendeur prévu : {money(order.netVendeurPrevu)}</small><small>Paiement client : <strong>{order.paiement.mode === 'livraison' && order.paiement.etatGlobal === 'non_demande' ? 'Prévu à la livraison' : libelleEtatPaiement(order.paiement.etatGlobal)}</strong>{order.paiement.mode ? ` · ${libelleModeReglement(order.paiement.mode)}` : ''}</small>{order.paiement.derniereTentative?.messagePublic ? <em>{order.paiement.derniereTentative.messagePublic}</em> : null}</div><b data-status={order.statut}>{STATUS_LABELS[order.statut] ?? order.statut.replaceAll('_', ' ')}</b></li>)}</ul> : <p className={styles.blank}>Aucune commande pour cette boutique.</p>}
     <FenetreAction ouverte={Boolean(ligne)} titre="Refuser la ligne" description={ligne ? <>Vous n’avez pas <strong>{ligne.ligne.produitNomCapture}</strong> ({ligne.ligne.quantite} unité(s), {money(ligne.ligne.totalNetFcfa)}). La ligne sort de la commande {ligne.commande} : le client paie moins à la livraison et KatiMarket lui rembourse l’acompte qui ne couvre plus d’article. Ce refus est définitif.</> : null} libelleValider="Refuser la ligne" onValider={refuser} onFermer={() => setLigne(null)}>
       <ChampTexte nom="motif" libelle="Motif, lu par le client" required minLength={5} maxLength={500} multiligne placeholder="Ex. Article épuisé chez notre fournisseur, retour prévu dans deux semaines." />
     </FenetreAction>
