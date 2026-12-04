@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- apercus blob locaux avant televersement */
 
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 
 import { libelleStatutStock, STATUTS_STOCK } from '@/lib/stock'
 import { axeVarianteFacultatif, genererCombinaisonsVariantes, LIGNE_VIDE, MAX_VARIANTES, problemesVariantes, reordonnerImagesVariante, type LigneVariante } from '@/lib/variantes-produit'
@@ -51,6 +51,7 @@ function GenerateurVariantes({ axes, lignes, maximum, disabled, onGenerer }: { a
 
 export function PrixEtVariantes({ lignes, onChange, onAjouterPhotos, axes = [], photos = [], suiviStock = true, disabled = false, afficherErreurs = false, maximum = MAX_VARIANTES }: { lignes: LigneVariante[]; onChange: (lignes: LigneVariante[]) => void; onAjouterPhotos?: (rang: number, fichiers: FileList) => void | Promise<void>; axes?: string[]; photos?: Array<{ url: string }>; suiviStock?: boolean; disabled?: boolean; afficherErreurs?: boolean; maximum?: number }) {
   const [galeriesOuvertes, setGaleriesOuvertes] = useState<Set<number>>(() => new Set())
+  const importeursImages = useRef(new Map<number, HTMLInputElement>())
   const changer = (rang: number, champ: keyof LigneVariante, valeur: string | boolean) => onChange(lignes.map((ligne, i) => (i === rang ? { ...ligne, [champ]: valeur } : ligne)))
   const changerAttribut = (rang: number, axe: string, valeur: string) => onChange(lignes.map((ligne, i) => i === rang ? { ...ligne, attributs: { ...ligne.attributs, [axe]: valeur } } : ligne))
   const basculerPhoto = (rang: number, url: string) => onChange(lignes.map((ligne, i) => i === rang ? { ...ligne, imageUrls: ligne.imageUrls.includes(url) ? ligne.imageUrls.filter((image) => image !== url) : [...ligne.imageUrls, url] } : ligne))
@@ -65,13 +66,13 @@ export function PrixEtVariantes({ lignes, onChange, onAjouterPhotos, axes = [], 
   const afficherConfiguration = plusieurs || axes.length > 0
   const problemes = problemesVariantes(lignes, suiviStock, axes)
   const entamee = (ligne: LigneVariante) => Boolean(ligne.prix.trim() || ligne.reference.trim() || ligne.libelle.trim() || Object.values(ligne.attributs).some(Boolean))
-  const nombreColonnes = (afficherConfiguration ? 1 : 0) + (suiviStock ? 8 : 7)
+  const nombreColonnes = (afficherConfiguration ? 1 : 0) + (suiviStock ? 9 : 8)
   return <div className={styles.variantes}>
     {axes.length ? <GenerateurVariantes key={axes.join('|')} axes={axes} lignes={lignes} maximum={maximum} disabled={disabled} onGenerer={onChange} /> : null}
     <div className={styles.scroll}>
       <table className={styles.table}>
         <thead><tr>
-          {afficherConfiguration ? <th>{axes.length ? 'Configuration' : 'Variante'} {plusieurs ? <b>*</b> : <small>(recommandé)</small>}</th> : null}<th>Référence <small>(automatique si vide)</small></th><th>Prix FCFA <b>*</b></th><th>Prix barré</th><th>Minimum commandable</th>{suiviStock ? <th>Quantité initiale <small>(facultatif)</small></th> : null}<th>Statut du stock</th><th>Mode de commande</th><th><span className={styles.sr}>Retirer</span></th>
+          {afficherConfiguration ? <th>{axes.length ? 'Configuration' : 'Variante'} {plusieurs ? <b>*</b> : <small>(recommandé)</small>}</th> : null}<th>Référence <small>(automatique si vide)</small></th><th>Prix FCFA <b>*</b></th><th>Prix barré</th><th>Minimum commandable</th>{suiviStock ? <th>Quantité initiale <small>(facultatif)</small></th> : null}<th>Statut du stock</th><th>Mode de commande</th><th>Images de la variante</th><th><span className={styles.sr}>Retirer</span></th>
         </tr></thead>
         <tbody>{lignes.map((ligne, rang) => {
           const probleme = afficherErreurs || entamee(ligne) ? problemes[rang] : null
@@ -88,6 +89,11 @@ export function PrixEtVariantes({ lignes, onChange, onAjouterPhotos, axes = [], 
               {suiviStock ? <td><input aria-label={`Quantité initiale de la variante ${rang + 1}`} aria-invalid={fautif('quantite')} aria-describedby={decrit('quantite')} value={ligne.quantite} inputMode="numeric" disabled={disabled} placeholder="Facultatif" onChange={(e) => changer(rang, 'quantite', e.target.value)} /></td> : null}
               <td><select aria-label={`Statut du stock de la variante ${rang + 1}`} value={ligne.statut} disabled={disabled} onChange={(e) => changer(rang, 'statut', e.target.value)}>{STATUTS_STOCK.map((statut) => <option key={statut} value={statut}>{libelleStatutStock(statut)}</option>)}</select></td>
               <td><select aria-label={`Mode de commande de la variante ${rang + 1}`} value={ligne.devisUniquement ? 'devis' : 'direct'} disabled={disabled} onChange={(e) => changer(rang, 'devisUniquement', e.target.value === 'devis')}><option value="direct">Achat direct</option><option value="devis">Uniquement sur devis</option></select></td>
+              <td><div className={styles.importImagesCell}>
+                <button type="button" className={styles.importImagesButton} disabled={disabled || !onAjouterPhotos} aria-label={`Importer les images de la variante ${rang + 1}`} onClick={() => importeursImages.current.get(rang)?.click()}>＋ Importer</button>
+                <input ref={(element) => { if (element) importeursImages.current.set(rang, element); else importeursImages.current.delete(rang) }} className={styles.importImagesInput} aria-label={`Fichiers image de la variante ${rang + 1}`} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple disabled={disabled || !onAjouterPhotos} onChange={(event) => { const fichiers = event.currentTarget.files; if (fichiers?.length && onAjouterPhotos) void onAjouterPhotos(rang, fichiers); event.currentTarget.value = '' }} />
+                <small role="status">{ligne.imageUrls.length ? `${ligne.imageUrls.length} image${ligne.imageUrls.length > 1 ? 's' : ''}` : 'Aucune image'}</small>
+              </div></td>
               <td>{plusieurs ? <button type="button" className={styles.retirer} aria-label={`Retirer la variante ${rang + 1}`} disabled={disabled} onClick={() => onChange(lignes.filter((_, i) => i !== rang))}>✕</button> : null}</td>
             </tr>
             {plusieurs ? <tr className={styles.photosVariante}><td colSpan={nombreColonnes}>

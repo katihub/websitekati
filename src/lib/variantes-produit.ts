@@ -9,16 +9,9 @@ export type LigneVariante = { libelle: string; attributs: Record<string, string>
 
 export const LIGNE_VIDE: LigneVariante = { libelle: '', attributs: {}, imageUrls: [], reference: '', prix: '', prixBarre: '', minimum: '1', quantite: '', statut: 'en_stock', devisUniquement: false }
 export const MAX_VARIANTES = 20
-const AXES_FACULTATIFS = new Set(['couleur', 'taille', 'volume', 'puissance', 'poids'])
 
-const nomAxeComparable = (axe: string) => axe
-  .normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '')
-  .trim()
-  .toLocaleLowerCase('fr')
-
-/** Ces caractéristiques enrichissent une variante sans bloquer la création du produit. */
-export const axeVarianteFacultatif = (axe: string) => AXES_FACULTATIFS.has(nomAxeComparable(axe))
+/** Tous les axes de catégorie enrichissent une variante sans jamais bloquer sa création. */
+export const axeVarianteFacultatif = (_axe: string) => true
 
 export type ResultatCombinaisons = { lignes: LigneVariante[]; erreur: string }
 
@@ -39,8 +32,6 @@ export function genererCombinaisonsVariantes(
       return true
     })
   })
-  const manquant = valeurs.findIndex((liste, index) => !liste.length && !axeVarianteFacultatif(axes[index]!))
-  if (manquant >= 0) return { lignes: [], erreur: `Ajoutez au moins une valeur pour « ${axes[manquant]} ».` }
   const axesRenseignes = axes.flatMap((axe, index) => valeurs[index]!.length ? [{ axe, valeurs: valeurs[index]! }] : [])
   const total = axesRenseignes.reduce((produit, entree) => produit * entree.valeurs.length, 1)
   if (total > maximum) return { lignes: [], erreur: `${total} combinaisons seraient créées. Réduisez les valeurs à ${maximum} variantes maximum.` }
@@ -80,10 +71,7 @@ export function libelleVariante(ligne: LigneVariante, axes: readonly string[] = 
 }
 
 export function problemeVariante(ligne: LigneVariante, plusieurs: boolean, suiviStock = true, axes: readonly string[] = []): ProblemeVariante | null {
-  if (plusieurs && axes.length) {
-    const manquant = axes.find((axe) => !axeVarianteFacultatif(axe) && !ligne.attributs[axe]?.trim())
-    if (manquant) return { champ: 'attributs', message: `Renseignez « ${manquant} » pour cette variante.` }
-  } else if (plusieurs && !ligne.libelle.trim()) return { champ: 'libelle', message: 'Donnez un nom à chaque variante (ex. 128 Go / Noir).' }
+  if (plusieurs && !axes.length && !ligne.libelle.trim()) return { champ: 'libelle', message: 'Donnez un nom à chaque variante (ex. 128 Go / Noir).' }
   const prix = entier(ligne.prix)
   if (!(prix >= 1)) return { champ: 'prix', message: 'Indiquez un prix valide en FCFA (chiffres seulement).' }
   if (ligne.prixBarre.trim() && !(entier(ligne.prixBarre) > prix)) return { champ: 'prixBarre', message: 'Le prix barré doit être supérieur au prix de vente.' }

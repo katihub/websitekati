@@ -538,13 +538,16 @@ test('une photo ajoutée depuis une variante lui est automatiquement associée',
   await page.getByRole('button', { name: /Nouveau produit|Ajouter un produit/ }).first().click()
   await page.getByTestId('ajouter-variante').click()
 
-  await page.getByRole('button', { name: 'Choisir les images de cette variante' }).first().click()
+  await expect(page.getByRole('columnheader', { name: 'Images de la variante' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Importer les images de la variante 1' })).toBeVisible()
   const pixel = Buffer.from(PIXEL.split(',')[1]!, 'base64')
-  await page.getByLabel('＋ Ajouter une nouvelle photo').first().setInputFiles([
+  await page.getByLabel('Fichiers image de la variante 1').setInputFiles([
     { name: 'variante-noire-face.png', mimeType: 'image/png', buffer: pixel },
     { name: 'variante-noire-dos.png', mimeType: 'image/png', buffer: pixel },
   ])
 
+  await expect(page.getByText('2 images', { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Choisir les images de cette variante' }).first().click()
   await expect(page.getByText('2 images associées').first()).toBeVisible()
   const photo1 = page.getByRole('button', { name: /Photo 1, associée en position 1/ })
   const photo2 = page.getByRole('button', { name: /Photo 2, associée en position 2/ })

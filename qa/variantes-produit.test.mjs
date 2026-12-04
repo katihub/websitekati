@@ -82,7 +82,7 @@ test('le generateur produit toutes les combinaisons sans doublonner les valeurs'
   assert.ok(resultat.lignes.every((variante) => variante.prix === '150000' && variante.reference === ''))
 })
 
-test('couleur, taille, volume, puissance et poids sont facultatifs', () => {
+test('tous les axes de variante sont facultatifs quelle que soit la catégorie', () => {
   const resultat = genererCombinaisonsVariantes(
     ['Couleur', 'Taille', 'Volume', 'Puissance', 'Poids'],
     { Couleur: 'Noir, Bleu', Volume: '20 L' },
@@ -96,11 +96,16 @@ test('couleur, taille, volume, puissance et poids sont facultatifs', () => {
   assert.equal(erreurVariantes([
     ligne({ attributs: { Couleur: 'Noir' }, prix: '1000' }),
     ligne({ attributs: { Couleur: 'Bleu' }, prix: '1200' }),
-  ], true, ['Couleur', 'Taille', 'Poids']), '')
+  ], true, ['Couleur', 'Taille', 'Poids', 'Capacité']), '')
+
+  const sansAttribut = genererCombinaisonsVariantes(['Capacité', 'Matière'], {})
+  assert.equal(sansAttribut.erreur, '')
+  assert.equal(sansAttribut.lignes.length, 1)
+  assert.deepEqual(sansAttribut.lignes[0].attributs, {})
 })
 
-test('le generateur exige les autres axes et refuse plus de vingt combinaisons', () => {
-  assert.match(genererCombinaisonsVariantes(['Couleur', 'Capacité'], { Couleur: 'Noir' }).erreur, /Capacité/)
+test('le generateur accepte les axes omis et refuse plus de vingt combinaisons', () => {
+  assert.equal(genererCombinaisonsVariantes(['Couleur', 'Capacité'], { Couleur: 'Noir' }).erreur, '')
   const trop = genererCombinaisonsVariantes(['A', 'B'], { A: '1,2,3,4,5', B: '1,2,3,4,5' })
   assert.match(trop.erreur, /25 combinaisons/)
 })
