@@ -532,14 +532,23 @@ test('le marchand crée un produit complet : deux variantes avec leur prix, leur
 })
 
 test('une photo ajoutée depuis une variante lui est automatiquement associée', async ({ page }) => {
+  const erreursApplicatives: string[] = []
+  page.on('console', (message) => {
+    const texte = message.text()
+    if (message.type() === 'error' && /(?:TypeError|ReferenceError|Unhandled|Hydration|Minified React|nextjs)/i.test(texte)) erreursApplicatives.push(texte)
+  })
   api = await espaceVendeur(page, [])
   await page.goto('/espace-vendeur')
+  await expect(page).toHaveURL(/\/espace-vendeur$/)
+  await expect(page.locator('nextjs-portal')).toHaveCount(0)
   await page.getByRole('button', { name: 'Produits', exact: true }).click()
   await page.getByRole('button', { name: /Nouveau produit|Ajouter un produit/ }).first().click()
   await page.getByTestId('ajouter-variante').click()
 
   await expect(page.getByRole('columnheader', { name: 'Images de la variante' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Importer les images de la variante 1' })).toBeVisible()
+  const boutonImport = page.getByRole('button', { name: 'Importer les images de la variante 1' })
+  await expect(boutonImport).toBeVisible()
+  await boutonImport.scrollIntoViewIfNeeded()
   const pixel = Buffer.from(PIXEL.split(',')[1]!, 'base64')
   await page.getByLabel('Fichiers image de la variante 1').setInputFiles([
     { name: 'variante-noire-face.png', mimeType: 'image/png', buffer: pixel },
@@ -554,6 +563,7 @@ test('une photo ajoutée depuis une variante lui est automatiquement associée',
   await expect(photo1.locator('..').getByText('Principale')).toBeVisible()
   await photo2.locator('..').dragTo(photo1.locator('..'))
   await expect(page.getByRole('button', { name: /Photo 2, associée en position 1/ }).locator('..').getByText('Principale')).toBeVisible()
+  expect(erreursApplicatives).toEqual([])
 })
 
 test('le générateur construit toutes les combinaisons proposées par la catégorie', async ({ page }) => {

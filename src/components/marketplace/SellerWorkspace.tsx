@@ -791,7 +791,7 @@ function MembersPanel({ shopId, members, canManage, onRefresh }: {
     }
     setPending(true)
     try {
-      const result = await api<{ courrielEnvoye: boolean; motDePasseDefini?: boolean }>(`/vendeurs/mes-boutiques/${shopId}/membres`, {
+      const result = await api<{ courrielEnvoye: boolean; motDePasseDefini?: boolean; compteExistant?: boolean }>(`/vendeurs/mes-boutiques/${shopId}/membres`, {
         methode: 'POST',
         corps: {
           nom: name.trim(),
@@ -805,7 +805,9 @@ function MembersPanel({ shopId, members, canManage, onRefresh }: {
       setPassword('')
       setPasswordConfirmation('')
       await onRefresh()
-      if (password) {
+      if (result.compteExistant) {
+        setMessage('Membre ajouté. Cette adresse possède déjà un compte client : la personne conserve son mot de passe actuel.')
+      } else if (password) {
         setMessage(result.motDePasseDefini
           ? 'Compte créé. Cette personne peut se connecter immédiatement avec le mot de passe défini.'
           : 'Le membre a été ajouté, mais son mot de passe n’a pas pu être défini. Utilisez « Mot de passe » dans la liste pour réessayer.')
