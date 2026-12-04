@@ -143,14 +143,36 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
    * order, so only the order can be believed.
    */
   useEffect(() => {
-    if (etat.phase !== 'attente') return
-
-    const debut = etat.depuis
-    const minuteur = setInterval(async () => {
-      if (!vivant.current) return
-
-      if (Date.now() - debut > ATTENTE_MAX_MS) {
-        clearInterval(minuteur)
+    if (reste <= 0 || etat.phase === 'paye') return
+    const controleur = new AbortController()
+    const debut = etat.phase === 'attente' ? etat.depuis : null
+    let minuteur: ReturnType<typeof setTimeout>
+    let verificationEnCours = false
+    const verifier = async () => {
+      if (!vivant.current || controleur.signal.aborted || verificationEnCours) return
+      verificationEnCours = true
+      try {
+        const fraiche = await api<Commande>(
+          jeton
+            ? `/commandes/sans-compte/${encodeURIComponent(commande.reference)}`
+            : `/commandes/${encodeURIComponent(commande.reference)}`,
+          { signal: controleur.signal, jetonSuivi: jeton ?? undefined },
+        )
+        if (!vivant.current || controleur.signal.aborted) return
+        setReste(fraiche.resteAPayer)
+        if (fraiche.resteAPayer <= 0) {
+          setEtat({ phase: 'paye' })
+          return
+        }
+      } catch {
+        /* A failed check is not a failed payment: the network hiccuped, or the
+           session is being refreshed. Turning that into an error message would
+           tell the customer their money is lost when it is not. */
+      } finally {
+        verificationEnCours = false
+      }
+      if (controleur.signal.aborted) return
+      if (debut !== null && Date.now() - debut > ATTENTE_MAX_MS) {
         setEtat({
           phase: 'echec',
           message:
@@ -159,29 +181,25 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
         })
         return
       }
-
-      try {
-        const fraiche = await api<Commande>(
-          jeton
-            ? `/commandes/sans-compte/${encodeURIComponent(commande.reference)}`
-            : `/commandes/${encodeURIComponent(commande.reference)}`,
-          { jetonSuivi: jeton ?? undefined },
-        )
-        if (!vivant.current) return
-        setReste(fraiche.resteAPayer)
-        if (fraiche.resteAPayer <= 0) {
-          clearInterval(minuteur)
-          setEtat({ phase: 'paye' })
-        }
-      } catch {
-        /* A failed check is not a failed payment: the network hiccuped, or the
-           session is being refreshed. Turning that into an error message would
-           tell the customer their money is lost when it is not. */
+      minuteur = setTimeout(verifier, debut === null ? 10_000 : INTERVALLE_MS)
+    }
+    const verifierAuRetour = () => {
+      if (document.visibilityState === 'visible') {
+        clearTimeout(minuteur)
+        void verifier()
       }
-    }, INTERVALLE_MS)
+    }
+    minuteur = setTimeout(verifier, debut === null ? 10_000 : INTERVALLE_MS)
+    window.addEventListener('focus', verifierAuRetour)
+    document.addEventListener('visibilitychange', verifierAuRetour)
 
-    return () => clearInterval(minuteur)
-  }, [etat, commande.reference, jeton])
+    return () => {
+      clearTimeout(minuteur)
+      controleur.abort()
+      window.removeEventListener('focus', verifierAuRetour)
+      document.removeEventListener('visibilitychange', verifierAuRetour)
+    }
+  }, [etat, reste, commande.reference, jeton])
 
   const payer = useCallback(async () => {
     if (etat.phase === 'envoi' || etat.phase === 'attente') return

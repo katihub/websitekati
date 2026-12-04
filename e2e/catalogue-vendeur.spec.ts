@@ -508,7 +508,12 @@ test('le marchand crée un produit complet : deux variantes avec leur prix, leur
 
   await page.getByLabel('Nom de la variante 1').fill('128 Go')
   await page.getByLabel('Nom de la variante 2').fill('256 Go')
+  await expect(page.getByRole('button', { name: 'Choisir les images de cette variante' })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Choisir les images de cette variante' }).nth(0).click()
   await page.getByRole('button', { name: /Photo 1/ }).nth(0).click()
+  await expect(page.getByText('1 image associée').nth(0)).toBeVisible()
+  await expect(page.getByText('Principale').nth(0)).toBeVisible()
+  await page.getByRole('button', { name: 'Choisir les images de cette variante' }).click()
   await page.getByRole('button', { name: /Photo 1/ }).nth(1).click()
   await page.getByLabel('Garantie (mois)').fill('24')
   await expect(page.getByText('189 000 FCFA').first()).toBeVisible()
@@ -524,6 +529,28 @@ test('le marchand crée un produit complet : deux variantes avec leur prix, leur
   expect(api.appelsVers('POST', /\/finaliser$/)[0]!.corps).toMatchObject({
     images: [{ imageId: PHOTO, offreIds: ['offre-128', 'offre-256'], principalePourOffreIds: ['offre-128', 'offre-256'] }],
   })
+})
+
+test('une photo ajoutée depuis une variante lui est automatiquement associée', async ({ page }) => {
+  api = await espaceVendeur(page, [])
+  await page.goto('/espace-vendeur')
+  await page.getByRole('button', { name: 'Produits', exact: true }).click()
+  await page.getByRole('button', { name: /Nouveau produit|Ajouter un produit/ }).first().click()
+  await page.getByTestId('ajouter-variante').click()
+
+  await page.getByRole('button', { name: 'Choisir les images de cette variante' }).first().click()
+  const pixel = Buffer.from(PIXEL.split(',')[1]!, 'base64')
+  await page.getByLabel('＋ Ajouter une nouvelle photo').first().setInputFiles([
+    { name: 'variante-noire-face.png', mimeType: 'image/png', buffer: pixel },
+    { name: 'variante-noire-dos.png', mimeType: 'image/png', buffer: pixel },
+  ])
+
+  await expect(page.getByText('2 images associées').first()).toBeVisible()
+  const photo1 = page.getByRole('button', { name: /Photo 1, associée en position 1/ })
+  const photo2 = page.getByRole('button', { name: /Photo 2, associée en position 2/ })
+  await expect(photo1.locator('..').getByText('Principale')).toBeVisible()
+  await photo2.locator('..').dragTo(photo1.locator('..'))
+  await expect(page.getByRole('button', { name: /Photo 2, associée en position 1/ }).locator('..').getByText('Principale')).toBeVisible()
 })
 
 test('le générateur construit toutes les combinaisons proposées par la catégorie', async ({ page }) => {

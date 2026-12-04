@@ -9,7 +9,31 @@
 .table input,.table select{width:100%;min-width:0;height:36px;border:1px solid #cbd7e4;border-radius:7px;background:#fff;color:#071d4c;padding:0 8px;font:inherit}
 .table tr[data-error] td{background:#fef3f2}
 .axes{display:grid;gap:6px;min-width:150px}.axes label{display:grid;gap:2px;color:#536783;font-size:10px;font-weight:700}.axes input{height:32px}
-.photosVariante td{padding:8px 10px 12px;background:#f8fafc}.photosVariante strong{display:block;margin-bottom:7px;color:#071d4c}.photosVariante strong small{color:#667892;font-weight:400}.photosVariante td>div{display:flex;flex-wrap:wrap;gap:7px}.photosVariante button{position:relative;width:54px;height:54px;overflow:hidden;border:2px solid transparent;border-radius:8px;background:#fff;padding:0;cursor:pointer}.photosVariante button[aria-pressed=true]{border-color:#ff7900}.photosVariante img{width:100%;height:100%;object-fit:cover}.photosVariante button span{position:absolute;right:2px;bottom:2px;display:grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:#061f4f;color:#fff;font-size:10px;font-weight:800}
+.photosVariante td{padding:10px 12px 14px;background:#f8fafc}
+.entetePhotosVariante{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.entetePhotosVariante>div{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.entetePhotosVariante strong{color:#071d4c}
+.entetePhotosVariante span{border-radius:999px;background:#e8eef7;color:#29476f;padding:3px 8px;font-size:10px;font-weight:800}
+.choisirImages{min-height:34px;border:1px solid #ff7900;border-radius:7px;background:#fff;color:#9a4b00;padding:0 11px;font:inherit;font-weight:800;cursor:pointer}
+.choisirImages:disabled{cursor:not-allowed;opacity:.55}
+.principaleVariante,.aideImagesVariante{margin:7px 0 0;color:#536783;font-size:11px;line-height:1.45}
+.principaleVariante{color:#9a4b00;font-weight:700}
+.galerieVariante{display:grid;gap:10px;margin-top:10px;border-top:1px solid #dce5f0;padding-top:10px}
+.actionsImagesVariante{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.actionsImagesVariante small{color:#667892}
+.ajouterPhotoVariante{display:inline-flex;min-height:34px;cursor:pointer;align-items:center;border-radius:7px;background:#071d4c;color:#fff;padding:0 11px;font-size:11px;font-weight:800}
+.ajouterPhotoVariante:has(input:disabled){cursor:not-allowed;opacity:.55}
+.ajouterPhotoVariante input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.choixPhotos{display:flex;flex-wrap:wrap;gap:10px}
+.choixPhoto{display:grid;justify-items:center;gap:4px;width:82px;border:1px solid transparent;border-radius:9px;padding:4px}
+.choixPhoto[data-selected]{border-color:#ffc28a;background:#fff;cursor:grab}
+.choixPhoto[data-selected]:active{cursor:grabbing}
+.choixPhoto>button{position:relative;width:68px;height:68px;overflow:hidden;border:2px solid transparent;border-radius:8px;background:#fff;padding:0;cursor:pointer}
+.choixPhoto>button[aria-pressed=true]{border-color:#ff7900}
+.choixPhoto img{width:100%;height:100%;object-fit:cover}
+.choixPhoto>button span{position:absolute;right:3px;bottom:3px;display:grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#061f4f;color:#fff;font-size:10px;font-weight:800}
+.choixPhoto>b,.choixPhoto>small{max-width:100%;color:#667892;font-size:9px;line-height:1.2;text-align:center}
+.choixPhoto>b{color:#9a4b00}
 /* L'erreur d'une variante, en rouge sous sa ligne, et le champ en cause entoure (13 novembre 2026). */
 .table input[aria-invalid=true]{border-color:#d92d20;box-shadow:0 0 0 2px #fee4e2}
 .ligneErreur td{border-top:0;background:#fef3f2;color:#b42318;font-size:12px;font-weight:600;padding:2px 10px 8px}

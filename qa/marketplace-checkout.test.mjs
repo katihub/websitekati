@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { checkLines, groupDeliveries, livrableDans, estimatedDeposit, checkedTotal, fraisAgencePourTrajet } from '../src/lib/marketplace-checkout.ts'
+import { acompteProduitsDepuisAvanceGlobale, avanceGlobaleFcfa, checkLines, groupDeliveries, livrableDans, estimatedDeposit, checkedTotal, fraisAgencePourTrajet } from '../src/lib/marketplace-checkout.ts'
 
 const line = { slug: 'telephone', name: 'Téléphone', price: 10000, qty: 2, offerId: 'offre-a', boutiqueId: 'boutique-a' }
 const offer = { id: 'offre-a', titre: 'Téléphone', prixFcfa: 12000, disponible: 3, modesLivraison: ['vendeur', 'katihub'], villesLivraison: ['Douala', 'Yaoundé'], boutique: { id: 'boutique-a', nom: 'Boutique A', slug: 'boutique-a' } }
@@ -21,6 +21,8 @@ assert.equal(estimatedDeposit(149001), 14901)
 assert.equal(estimatedDeposit(500), 500)
 assert.equal(estimatedDeposit(1001), 1000)
 assert.equal(estimatedDeposit(0), 0)
+assert.equal(avanceGlobaleFcfa(1000, 2075), 3075)
+assert.equal(acompteProduitsDepuisAvanceGlobale(3075, 2075), 1000)
 const tarifsAgence = [
   { villeDepartId: 'douala', villeArriveeId: 'kribi', villeDepart: 'Douala', villeArrivee: 'Kribi', tauxBps: 500 },
   { villeDepartId: 'maroua', villeArriveeId: 'kribi', villeDepart: 'Maroua', villeArrivee: 'Kribi', tauxBps: 1000 },

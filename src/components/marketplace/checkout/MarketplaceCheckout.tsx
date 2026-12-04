@@ -10,7 +10,7 @@ import { avecRetour, useIci } from '@/lib/retour'
 import { useAccount, normalisePhone } from '@/lib/account'
 import { enregistrerAdresse, libelleAdresse, useCarnetAdresses } from '@/lib/carnet-adresses'
 import { quartiersDe, trierNomsLocalites, useLocalites } from '@/lib/localites'
-import { checkedTotal, estimatedDeposit, fraisAgencePourTrajet, groupDeliveries, livrableDans, type DeliveryGroup, type MarketplaceOrder } from '@/lib/marketplace-checkout'
+import { avanceGlobaleFcfa, checkedTotal, estimatedDeposit, fraisAgencePourTrajet, groupDeliveries, livrableDans, type DeliveryGroup, type MarketplaceOrder } from '@/lib/marketplace-checkout'
 import { DESCRIPTION_MODE, LIBELLE_MODE, livraisonADomicile, type DeliveryMode } from '@/lib/modes-livraison'
 import { usePolitiqueKati } from '@/lib/kati'
 import { estimerReglement, montantAssurance } from '@/lib/reglement'
@@ -135,18 +135,23 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
   const modePaiement = enAgence ? 'complet' : choix.mode
   const minimumAcompte = estimatedDeposit(total)
   const acompteProduitsFcfa = choix.acompteProduitsFcfa ?? minimumAcompte
-  const acompteInvalide = modePaiement === 'acompte' && (!Number.isSafeInteger(acompteProduitsFcfa) || acompteProduitsFcfa < minimumAcompte || acompteProduitsFcfa > total)
   const options = useOptionsServices(lines.flatMap(line => line.offerId ? [line.offerId] : []))
   const disponibleKati = useDisponibleKati(Boolean(session))
   const politiqueKati = usePolitiqueKati()
   const installationsRetenues = (options?.installations ?? []).filter(installation => choix.installations.includes(installation.categorieId))
+  const assuranceFcfa = choix.assurance && options?.assurance.active ? montantAssurance(total, options.assurance.tauxBps) : 0
+  const installationFcfa = installationsRetenues.reduce((sum, installation) => sum + installation.prixFcfa, 0)
+  const servicesFcfa = assuranceFcfa + installationFcfa
+  const minimumAvance = avanceGlobaleFcfa(minimumAcompte, servicesFcfa)
+  const maximumAvance = avanceGlobaleFcfa(total, servicesFcfa)
+  const acompteInvalide = modePaiement === 'acompte' && (!Number.isSafeInteger(acompteProduitsFcfa) || acompteProduitsFcfa < minimumAcompte || acompteProduitsFcfa > total)
   const katiUtilises = session ? choix.katiUtilises : 0
   const reglement = estimerReglement({
     mode: modePaiement,
     produitsFcfa: total,
     fraisFcfa: fees ?? 0,
-    assuranceFcfa: choix.assurance && options?.assurance.active ? montantAssurance(total, options.assurance.tauxBps) : 0,
-    installationFcfa: installationsRetenues.reduce((sum, installation) => sum + installation.prixFcfa, 0),
+    assuranceFcfa,
+    installationFcfa,
     remiseKatiFcfa: politiqueKati && katiUtilises ? katiUtilises / politiqueKati.katiParFcfa : 0,
     acompteProduitsFcfa,
   })
@@ -162,7 +167,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
     if (!normalisePhone(adresse.telephoneDestinataire || (session ? '' : contact.telephone))) return 'Indiquez le numéro du destinataire, un mobile camerounais commençant par 6.'
     const sansNote = groups.find(group => deliveryMode(group) === 'agence' && (notesAgence[group.id] ?? '').trim().length < 3)
     if (sansNote) return `Précisez l’agence de voyage (et sa ville) où ${sansNote.name} doit déposer votre colis.`
-    if (acompteInvalide) return `Choisissez un acompte compris entre ${money(minimumAcompte)} et ${money(total)}.`
+    if (acompteInvalide) return `Choisissez une avance globale comprise entre ${money(minimumAvance)} et ${money(maximumAvance)}.`
     if (!terms) return 'Acceptez les conditions de vente pour commander.'
     return ''
   }

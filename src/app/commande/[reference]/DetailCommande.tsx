@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { ErreurApi, api, apiDisponible } from '@/lib/api'
+import { ErreurApi, api, apiDisponible, telechargerApi } from '@/lib/api'
 import {
   type Commande,
   libellePaiement,
@@ -43,6 +43,7 @@ export function DetailCommande({ reference, jetonUrl }: { reference: string; jet
   const [confirmation, setConfirmation] = useState<'repos' | 'envoi'>('repos')
   const [erreurAction, setErreurAction] = useState<string | null>(null)
   const [copie, setCopie] = useState(false)
+  const [factureEnCours, setFactureEnCours] = useState(false)
 
   useEffect(() => {
     if (!apiDisponible) return
@@ -52,6 +53,41 @@ export function DetailCommande({ reference, jetonUrl }: { reference: string; jet
     })
     return () => controleur.abort()
   }, [reference, jetonUrl, en])
+
+  const paiementEnCours = etat.phase === 'prete' && etat.commande.paiement?.etatGlobal === 'en_cours'
+  const jetonActuel = etat.phase === 'prete' ? etat.jeton : null
+  useEffect(() => {
+    if (!apiDisponible || !paiementEnCours) return
+    const controleur = new AbortController()
+    let minuteur: ReturnType<typeof setTimeout>
+    let verificationEnCours = false
+    const verifier = async () => {
+      if (controleur.signal.aborted || verificationEnCours) return
+      verificationEnCours = true
+      try {
+        const resultat = await charger(reference, jetonActuel, controleur.signal, en)
+        if (!controleur.signal.aborted && resultat.phase === 'prete') setEtat(resultat)
+      } finally {
+        verificationEnCours = false
+      }
+      if (!controleur.signal.aborted) minuteur = setTimeout(verifier, 10_000)
+    }
+    const verifierAuRetour = () => {
+      if (document.visibilityState === 'visible') {
+        clearTimeout(minuteur)
+        void verifier()
+      }
+    }
+    minuteur = setTimeout(verifier, 10_000)
+    window.addEventListener('focus', verifierAuRetour)
+    document.addEventListener('visibilitychange', verifierAuRetour)
+    return () => {
+      clearTimeout(minuteur)
+      controleur.abort()
+      window.removeEventListener('focus', verifierAuRetour)
+      document.removeEventListener('visibilitychange', verifierAuRetour)
+    }
+  }, [reference, jetonActuel, en, paiementEnCours])
 
   if (etat.phase === 'chargement') {
     return (
@@ -92,6 +128,22 @@ export function DetailCommande({ reference, jetonUrl }: { reference: string; jet
       setErreurAction(e instanceof ErreurApi ? e.message : 'La confirmation n’a pas pu être enregistrée.')
     } finally {
       setConfirmation('repos')
+    }
+  }
+
+  const telechargerFacture = async () => {
+    if (factureEnCours) return
+    setFactureEnCours(true)
+    setErreurAction(null)
+    try {
+      const chemin = jeton
+        ? `/commandes/sans-compte/${encodeURIComponent(reference)}/documents?document=facture&locale=${en ? 'en' : 'fr'}`
+        : `/commandes/${encodeURIComponent(reference)}/documents?document=facture&locale=${en ? 'en' : 'fr'}`
+      await telechargerApi(chemin, `${reference}-facture.pdf`, { jetonSuivi: jeton ?? undefined })
+    } catch (cause) {
+      setErreurAction(cause instanceof Error ? cause.message : (en ? 'The invoice could not be downloaded.' : 'La facture n’a pas pu être téléchargée.'))
+    } finally {
+      setFactureEnCours(false)
     }
   }
 
@@ -143,6 +195,16 @@ export function DetailCommande({ reference, jetonUrl }: { reference: string; jet
           {en ? 'Pay for my order' : 'Régler ma commande'} — {formatPrice(c.resteAPayer)}
         </Link>
       ) : null}
+
+      <button
+        type="button"
+        onClick={() => void telechargerFacture()}
+        disabled={factureEnCours}
+        className="inline-flex min-h-11 items-center justify-center rounded-control border border-rule px-5 text-small font-semibold text-ink hover:border-secondary disabled:opacity-60"
+      >
+        {factureEnCours ? (en ? 'Preparing PDF…' : 'Préparation du PDF…') : (en ? 'Download invoice (PDF)' : 'Télécharger la facture (PDF)')}
+      </button>
+      {erreurAction ? <p className="text-micro text-warn" role="alert">{erreurAction}</p> : null}
 
       <section className="rounded-well border border-rule">
         <ul className="divide-y divide-rule">

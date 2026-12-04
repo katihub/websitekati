@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { erreurVariantes, genererCombinaisonsVariantes, LIGNE_VIDE, photosPourVariante, problemesVariantes, variantesPourApi } from '../src/lib/variantes-produit.ts'
+import { erreurVariantes, genererCombinaisonsVariantes, LIGNE_VIDE, photosPourVariante, problemesVariantes, reordonnerImagesVariante, variantesPourApi } from '../src/lib/variantes-produit.ts'
 
 const ligne = (champs) => ({ ...LIGNE_VIDE, ...champs })
 
@@ -64,6 +64,11 @@ test('les photos de la variante deviennent principales sans dupliquer la galerie
   assert.deepEqual(photosPourVariante(commune, []).map((image) => image.id), ['a', 'b', 'c'])
 })
 
+test('les images associées se réordonnent sans perdre une photo', () => {
+  assert.deepEqual(reordonnerImagesVariante(['face', 'dos', 'profil'], 'profil', 'face'), ['profil', 'face', 'dos'])
+  assert.deepEqual(reordonnerImagesVariante(['face', 'dos'], 'inconnue', 'face'), ['face', 'dos'])
+})
+
 test('le generateur produit toutes les combinaisons sans doublonner les valeurs', () => {
   const resultat = genererCombinaisonsVariantes(['Couleur', 'Capacité'], { Couleur: 'Noir, Bleu, noir', Capacité: '128 Go; 256 Go' }, ligne({ prix: '150000' }))
   assert.equal(resultat.erreur, '')
@@ -77,8 +82,25 @@ test('le generateur produit toutes les combinaisons sans doublonner les valeurs'
   assert.ok(resultat.lignes.every((variante) => variante.prix === '150000' && variante.reference === ''))
 })
 
-test('le generateur refuse une valeur manquante et plus de vingt combinaisons', () => {
-  assert.match(genererCombinaisonsVariantes(['Couleur', 'Taille'], { Couleur: 'Noir' }).erreur, /Taille/)
+test('couleur, taille, volume, puissance et poids sont facultatifs', () => {
+  const resultat = genererCombinaisonsVariantes(
+    ['Couleur', 'Taille', 'Volume', 'Puissance', 'Poids'],
+    { Couleur: 'Noir, Bleu', Volume: '20 L' },
+  )
+  assert.equal(resultat.erreur, '')
+  assert.equal(resultat.lignes.length, 2)
+  assert.deepEqual(resultat.lignes.map(variante => variante.attributs), [
+    { Couleur: 'Noir', Volume: '20 L' },
+    { Couleur: 'Bleu', Volume: '20 L' },
+  ])
+  assert.equal(erreurVariantes([
+    ligne({ attributs: { Couleur: 'Noir' }, prix: '1000' }),
+    ligne({ attributs: { Couleur: 'Bleu' }, prix: '1200' }),
+  ], true, ['Couleur', 'Taille', 'Poids']), '')
+})
+
+test('le generateur exige les autres axes et refuse plus de vingt combinaisons', () => {
+  assert.match(genererCombinaisonsVariantes(['Couleur', 'Capacité'], { Couleur: 'Noir' }).erreur, /Capacité/)
   const trop = genererCombinaisonsVariantes(['A', 'B'], { A: '1,2,3,4,5', B: '1,2,3,4,5' })
   assert.match(trop.erreur, /25 combinaisons/)
 })

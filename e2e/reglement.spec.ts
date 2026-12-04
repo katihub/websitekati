@@ -48,15 +48,17 @@ test('l’acompte, l’assurance décochée par défaut, l’installation et le 
   // 298 000 de produits : acompte 29 800 + assurance 5 % (14 900) maintenant ; le reste et 2 000 de frais a la livraison.
   await page.getByTestId('option-assurance').check()
   await expect(page.getByTestId('reglement-commande')).toContainText(montant(14_900))
+  await expect(page.getByTestId('acompte-produits')).toHaveValue('44700')
   await expect(page.getByTestId('a-payer-maintenant')).toContainText(montant(44_700))
   await expect(page.getByTestId('a-payer-livraison')).toContainText(montant(270_200))
 
   // 10 % est un minimum : le client peut avancer davantage sur les produits.
-  await page.getByTestId('acompte-produits').fill('80000')
+  await page.getByTestId('acompte-produits').fill('94900')
   await expect(page.getByTestId('a-payer-maintenant')).toContainText(montant(94_900))
   await expect(page.getByTestId('a-payer-livraison')).toContainText(montant(220_000))
 
   await page.getByTestId(`option-installation-${CATEGORIE}`).check()
+  await expect(page.getByTestId('acompte-produits')).toHaveValue('102400')
   await expect(page.getByTestId('a-payer-maintenant')).toContainText(montant(102_400))
   await expect(page.getByTestId('recap-options')).toContainText('Installation')
 
@@ -107,4 +109,18 @@ test('une commande dont les KATI couvrent l’acompte est confirmée sans paieme
   await expect(page.getByTestId('paiement-recu')).toContainText(montant(30_000))
   await expect(page.getByTestId('paiement-recu')).toContainText('payés en KATI')
   await expect(page.getByText('Le solde reste dû à la livraison.', { exact: false })).toBeVisible()
+})
+
+test('une page de paiement rouverte actualise automatiquement une confirmation reçue en arrière-plan', async ({ page }) => {
+  let lectures = 0
+  const enAttente = commande({ statut: 'soumise', acompteDu: 20_000, acompteRecu: 0, resteAPayer: 298_000 })
+  const payee = commande({ statut: 'confirmee', acompteDu: 20_000, acompteRecu: 20_000, resteAPayer: 278_000 })
+  api = (await simulerApi(page))
+    .quand('GET', /^\/paiements\/operateurs$/, { operateurs: { orange: true, mtn: true } })
+    .quand('GET', /^\/marketplace\/commandes\/CM-REG123$/, () => (++lectures === 1 ? enAttente : payee))
+
+  await page.goto('/marketplace/commande/CM-REG123/paiement')
+  await expect(page.getByRole('heading', { name: 'Régler mon acompte' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Acompte reçu, merci.' })).toBeVisible({ timeout: 15_000 })
+  expect(api.appelsVers('GET', /^\/marketplace\/commandes\/CM-REG123$/).length).toBeGreaterThanOrEqual(2)
 })

@@ -85,6 +85,7 @@ export interface Commande {
   readonly totalFacturableTtc: number | null
   readonly resteAPayer: number
   readonly statutPaiement: 'en_attente' | 'paye' | 'rembourse'
+  readonly paiement?: ResumePaiementCommande
   readonly confirmeParClient: boolean
   readonly recuLe: string | null
   readonly motifCloture: string | null

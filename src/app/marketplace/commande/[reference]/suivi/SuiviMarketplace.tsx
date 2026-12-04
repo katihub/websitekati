@@ -24,11 +24,15 @@ type Commande = { id: string; reference: string; statut: string; totalFermeTtc: 
  * commande passee sans compte. Les reclamations demandent un compte.
  */
 async function lireCommande(reference: string, jeton: string | null, signal?: AbortSignal) {
-  const commande = jeton
-    ? await api<Commande>(`/marketplace/commandes/sans-compte/${encodeURIComponent(reference)}`, { signal, jetonSuivi: jeton })
-    : await api<Commande>(`/marketplace/commandes/${encodeURIComponent(reference)}`, { signal })
+  const commande = await lireCommandeSeule(reference, jeton, signal)
   const demandes = jeton ? [] : await api<Demande[]>(`/marketplace/demandes-client?commandeId=${encodeURIComponent(commande.id)}`, { signal })
   return { commande, demandes }
+}
+
+async function lireCommandeSeule(reference: string, jeton: string | null, signal?: AbortSignal) {
+  return jeton
+    ? await api<Commande>(`/marketplace/commandes/sans-compte/${encodeURIComponent(reference)}`, { signal, jetonSuivi: jeton })
+    : await api<Commande>(`/marketplace/commandes/${encodeURIComponent(reference)}`, { signal })
 }
 type Retour = { id: string; statut: string; quantite: number; montantRembourseFcfa: number; referenceRetour: string | null; motifDecision?: string | null; motifArbitrage?: string | null; motifContestation?: string | null }
 type Piece = { id: string; nomCapture: string; typeMime: string; tailleOctets: number; empreinteSha256: string }
@@ -77,6 +81,7 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
   const [succes, setSucces] = useState('')
   const [chargement, setChargement] = useState(true)
   const [fenetre, setFenetre] = useState<Fenetre>(null)
+  const [factureEnCours, setFactureEnCours] = useState(false)
 
   const charger = useCallback(async (signal?: AbortSignal) => {
     setErreur('')
@@ -112,6 +117,42 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
       })
     return () => controleur.abort()
   }, [reference, jeton, en])
+
+  const paiementEnCours = commande?.paiement.etatGlobal === 'en_cours'
+  useEffect(() => {
+    if (jeton === undefined || !paiementEnCours) return
+    const controleur = new AbortController()
+    let minuteur: ReturnType<typeof setTimeout>
+    let verificationEnCours = false
+    const verifier = async () => {
+      if (controleur.signal.aborted || verificationEnCours) return
+      verificationEnCours = true
+      try {
+        const fraiche = await lireCommandeSeule(reference, jeton, controleur.signal)
+        if (!controleur.signal.aborted) setCommande(fraiche)
+      } catch {
+        // Une lecture temporairement impossible ne change pas le statut connu.
+      } finally {
+        verificationEnCours = false
+      }
+      if (!controleur.signal.aborted) minuteur = setTimeout(verifier, 10_000)
+    }
+    const verifierAuRetour = () => {
+      if (document.visibilityState === 'visible') {
+        clearTimeout(minuteur)
+        void verifier()
+      }
+    }
+    minuteur = setTimeout(verifier, 10_000)
+    window.addEventListener('focus', verifierAuRetour)
+    document.addEventListener('visibilitychange', verifierAuRetour)
+    return () => {
+      clearTimeout(minuteur)
+      controleur.abort()
+      window.removeEventListener('focus', verifierAuRetour)
+      document.removeEventListener('visibilitychange', verifierAuRetour)
+    }
+  }, [reference, jeton, paiementEnCours])
 
   function ouvrir(prochaine: Fenetre) {
     setErreur('')
@@ -206,6 +247,22 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
     }
   }
 
+  async function telechargerFacture() {
+    if (!commande || factureEnCours) return
+    setFactureEnCours(true)
+    setErreur('')
+    try {
+      const chemin = jeton
+        ? `/commandes/sans-compte/${encodeURIComponent(commande.reference)}/documents?document=facture&locale=${en ? 'en' : 'fr'}`
+        : `/commandes/${encodeURIComponent(commande.reference)}/documents?document=facture&locale=${en ? 'en' : 'fr'}`
+      await telechargerApi(chemin, `${commande.reference}-facture.pdf`, { jetonSuivi: jeton ?? undefined })
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : (en ? 'The invoice could not be downloaded.' : 'La facture n’a pas pu être téléchargée.'))
+    } finally {
+      setFactureEnCours(false)
+    }
+  }
+
   if (chargement) return <main className="mx-auto max-w-5xl px-5 py-14"><p role="status">{en ? 'Loading order tracking…' : 'Chargement du suivi…'}</p></main>
   if (!commande) return <main className="mx-auto max-w-3xl px-5 py-14"><p role="alert">{erreur || (en ? 'Order not found.' : 'Commande introuvable.')}</p></main>
   const lienPaiement = `/marketplace/commande/${encodeURIComponent(commande.reference)}/paiement${jeton ? `?suivi=${encodeURIComponent(jeton)}` : ''}`
@@ -215,7 +272,12 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
     <main className="mx-auto max-w-6xl px-5 py-10 md:py-16">
       <header className="flex flex-col gap-5 border-b border-rule pb-8 md:flex-row md:items-end md:justify-between">
         <div><p className="t-label text-ink-3">{en ? 'Marketplace order tracking' : 'Suivi marketplace'}</p><h1 className="mt-2 text-h2 font-semibold text-ink">{en ? 'Order' : 'Commande'} {commande.reference}</h1><p className="mt-2 text-small text-ink-2">{en ? 'Status:' : 'Statut :'} {libelleSuivi(commande.statut, en)}</p></div>
-        <div className="rounded-well bg-ink px-5 py-4 text-white"><span className="block text-micro opacity-70">{en ? 'Balance due on delivery' : 'Solde à la livraison'}</span><strong className="t-num text-h4">{formatPrice(commande.resteAPayer)}</strong></div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+          <button type="button" onClick={() => void telechargerFacture()} disabled={factureEnCours} className="inline-flex min-h-11 items-center justify-center rounded-control border border-rule px-5 text-small font-semibold text-ink hover:border-secondary disabled:opacity-60">
+            {factureEnCours ? (en ? 'Preparing PDF…' : 'Préparation du PDF…') : (en ? 'Download invoice (PDF)' : 'Télécharger la facture (PDF)')}
+          </button>
+          <div className="rounded-well bg-ink px-5 py-4 text-white"><span className="block text-micro opacity-70">{en ? 'Balance due on delivery' : 'Solde à la livraison'}</span><strong className="t-num text-h4">{formatPrice(commande.resteAPayer)}</strong></div>
+        </div>
       </header>
       <section className="mt-6 rounded-well border border-rule bg-space p-5" data-testid="statut-paiement-commande">
         <div className="flex flex-wrap items-start justify-between gap-4">

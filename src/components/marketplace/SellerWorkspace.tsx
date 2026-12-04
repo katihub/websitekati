@@ -29,7 +29,7 @@ import { raccourcisVendeur, type CibleRaccourci } from '@/lib/raccourcis-vendeur
 import { boiteBoutique, rubriqueDe } from '@/lib/notifications'
 import { libelleStatutStock, STATUTS_STOCK, type StatutStock } from '@/lib/stock'
 import { ClocheNotifications } from '@/components/notifications/ClocheNotifications'
-import { libelleEtatPaiement, libelleModeReglement, type EtatPaiementCommande } from '@/lib/commandes'
+import { CommandesBoutique, type CommandeBoutique } from './vendeur/CommandesBoutique'
 
 const chargementOnglet = () => <p className={styles.dashboardEmpty}>Chargement de cette rubrique…</p>
 const EditeurFicheProduit = dynamic(() => import('./vendeur/EditeurFicheProduit').then(module => module.EditeurFicheProduit), { loading: chargementOnglet })
@@ -116,24 +116,7 @@ type Offer = {
   revisions: RevisionVariante[]
 }
 
-type ShopOrder = {
-  id: string; reference: string; statut: string; modeLivraison: string
-  totalNetProduits: number; netVendeurPrevu: number; creeLe: string
-  /** La boutique, qui ne suit pas son stock, peut encore refuser une ligne : acompte recu, colis pas encore parti. */
-  lignesRefusables?: boolean
-  paiement: {
-    etatGlobal: EtatPaiementCommande
-    mode: 'acompte' | 'complet' | 'livraison' | null
-    payeLe: string | null
-    derniereTentative: {
-      statut: string
-      raisonCode: string | null
-      messagePublic: string | null
-      demandeeLe: string
-    } | null
-  }
-  lignes: Array<{ id: string; produitNomCapture: string; quantite: number; totalNetFcfa: number; quantiteRefusee?: number; refus?: { motif: string; creeLe: string } | null }>
-}
+type ShopOrder = CommandeBoutique
 
 type ShopDelivery = {
   id: string; reference: string; statut: string; modeLivraison: string; ville: string
@@ -473,7 +456,7 @@ export function SellerWorkspace() {
           {panel === 'messages' ? <MessagerieKati shopId={space.id} /> : null}
           {panel === 'offers' ? !loaded.products || !loaded.offers ? <SectionLoading /> : access.offers === 'allowed' ? <div className={styles.inventoryStack}><InventoryPanel shopId={space.id} offers={offers} onRefresh={() => refreshSections(['offers'])} /><OffersPanel shop={space} products={products} offers={offers} canPublish={canPublish} onRefresh={() => refreshSections(['products', 'offers'])} /></div> : <SectionUnavailable access={access.offers} /> : null}
           {panel === 'publicites' ? space.mesRoles.some(role => ['proprietaire', 'gestionnaire'].includes(role)) ? <PublicitesBoutique boutiqueId={space.id} /> : <SectionUnavailable access="denied" /> : null}
-          {panel === 'orders' ? !loaded.orders ? <SectionLoading /> : access.orders === 'allowed' ? <OrdersPanel shopId={space.id} listing={orders} onRefresh={() => refreshSections(['orders'])} /> : <SectionUnavailable access={access.orders} /> : null}
+          {panel === 'orders' ? !loaded.orders ? <SectionLoading /> : access.orders === 'allowed' ? <CommandesBoutique shopId={space.id} listing={orders} onRefresh={() => refreshSections(['orders'])} onOpenPanel={openPanel} /> : <SectionUnavailable access={access.orders} /> : null}
           {panel === 'deliveries' ? !loaded.deliveries ? <SectionLoading /> : access.deliveries === 'allowed' ? <LivraisonsBoutique shopId={space.id} /> : <SectionUnavailable access={access.deliveries} /> : null}
           {panel === 'disputes' ? !loaded.disputes ? <SectionLoading /> : access.disputes === 'allowed' ? <DisputesPanel disputes={disputes} onRefresh={() => refreshSections(['disputes'])} /> : <SectionUnavailable access={access.disputes} /> : null}
           {panel === 'payments' ? !loaded.finance || !loaded.payments ? <SectionLoading /> : access.finance === 'allowed' && finance ? <PaymentsPanel shopId={space.id} finance={finance} listing={payments} canWithdraw={space.mesRoles.includes('proprietaire')} onRefresh={() => refreshSections(['finance', 'payments'])} /> : <SectionUnavailable access={access.finance} /> : null}
@@ -564,28 +547,6 @@ function SectionLoading() {
 
 function SectionUnavailable({ access }: { access: Access }) {
   return <section className={styles.featureList}><p className={styles.blank}>{access === 'denied' ? 'Votre rôle ne donne pas accès à cette rubrique.' : 'Cette rubrique est momentanément indisponible. Réessayez depuis le bouton en haut de page.'}</p></section>
-}
-
-type LigneCommande = ShopOrder['lignes'][number]
-
-/* LES COMMANDES RECUES. Une boutique qui ne suit pas son stock confirme chaque
-   ligne en la preparant ; si elle n'a pas l'article, elle la refuse, avec un
-   motif que lit le client. KatiMarket lui rend l'acompte qui ne couvre plus rien. */
-function OrdersPanel({ shopId, listing, onRefresh }: { shopId: string; listing: Listing<ShopOrder>; onRefresh: () => Promise<void> }) {
-  const [ligne, setLigne] = useState<{ commande: string; ligne: LigneCommande } | null>(null)
-  const [message, setMessage] = useState('')
-  async function refuser(donnees: FormData) {
-    if (!ligne) return
-    await api(`/marketplace/boutiques/${shopId}/lignes/${ligne.ligne.id}/refus`, { methode: 'POST', corps: { motif: String(donnees.get('motif') ?? '').trim() } })
-    setMessage(`${ligne.ligne.produitNomCapture} est retiré de la commande ${ligne.commande}. Le client est prévenu.`)
-    setLigne(null)
-    await onRefresh()
-  }
-  return <section className={styles.featureList}><header><h2>Commandes reçues</h2><span>{listing.total} au total · {listing.elements.length} affichée{listing.elements.length > 1 ? 's' : ''}</span></header>{message ? <p className={styles.feedback} role="status">{message}</p> : null}{listing.elements.length ? <ul>{listing.elements.map(order => <li key={order.id} data-testid={`commande-${order.reference}`}><div><strong>{order.reference}</strong><small>{new Intl.DateTimeFormat('fr-CM', { dateStyle: 'medium' }).format(new Date(order.creeLe))}</small><ul className={styles.lignesCommande}>{order.lignes.map(line => <li key={line.id}><span>{line.quantite} × {line.produitNomCapture} · {money(line.totalNetFcfa)}</span>{line.quantiteRefusee ? <em>Refusée{line.refus ? ` : ${line.refus.motif}` : ''}</em> : order.lignesRefusables ? <button type="button" className={styles.lienAction} onClick={() => { setMessage(''); setLigne({ commande: order.reference, ligne: line }) }}>Article indisponible</button> : null}</li>)}</ul><small>Produits : {money(order.totalNetProduits)} · Net vendeur prévu : {money(order.netVendeurPrevu)}</small><small>Paiement client : <strong>{order.paiement.mode === 'livraison' && order.paiement.etatGlobal === 'non_demande' ? 'Prévu à la livraison' : libelleEtatPaiement(order.paiement.etatGlobal)}</strong>{order.paiement.mode ? ` · ${libelleModeReglement(order.paiement.mode)}` : ''}</small>{order.paiement.derniereTentative?.messagePublic ? <em>{order.paiement.derniereTentative.messagePublic}</em> : null}</div><b data-status={order.statut}>{STATUS_LABELS[order.statut] ?? order.statut.replaceAll('_', ' ')}</b></li>)}</ul> : <p className={styles.blank}>Aucune commande pour cette boutique.</p>}
-    <FenetreAction ouverte={Boolean(ligne)} titre="Refuser la ligne" description={ligne ? <>Vous n’avez pas <strong>{ligne.ligne.produitNomCapture}</strong> ({ligne.ligne.quantite} unité(s), {money(ligne.ligne.totalNetFcfa)}). La ligne sort de la commande {ligne.commande} : le client paie moins à la livraison et KatiMarket lui rembourse l’acompte qui ne couvre plus d’article. Ce refus est définitif.</> : null} libelleValider="Refuser la ligne" onValider={refuser} onFermer={() => setLigne(null)}>
-      <ChampTexte nom="motif" libelle="Motif, lu par le client" required minLength={5} maxLength={500} multiligne placeholder="Ex. Article épuisé chez notre fournisseur, retour prévu dans deux semaines." />
-    </FenetreAction>
-  </section>
 }
 
 function PaymentsPanel({ shopId, finance, listing, canWithdraw, onRefresh }: { shopId: string; finance: SellerFinance; listing: Listing<ShopPayment>; canWithdraw: boolean; onRefresh: () => Promise<void> }) {

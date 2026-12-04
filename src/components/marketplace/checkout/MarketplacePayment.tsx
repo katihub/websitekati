@@ -69,11 +69,20 @@ export function MarketplacePayment({
     return () => abort.abort();
   }, [path, retry, jeton]);
   useEffect(() => () => controller.current?.abort(), []);
+  const doitRafraichir = Boolean(
+    order
+      && order.modePaiementMarketplace !== "livraison"
+      && order.acompteRecu < order.acompteDu
+      && !["annulee", "refusee", "close", "annulation_demandee"].includes(order.statut),
+  );
   useEffect(() => {
-    if (!transaction) return;
+    if (!doitRafraichir) return;
     const abort = new AbortController();
     let timeout: ReturnType<typeof setTimeout>;
+    let verificationEnCours = false;
     async function poll() {
+      if (verificationEnCours || abort.signal.aborted) return;
+      verificationEnCours = true;
       try {
         const value = await api<MarketplaceOrder>(path, {
           signal: abort.signal,
@@ -88,9 +97,11 @@ export function MarketplacePayment({
         }
       } catch {
         /* A failed read is not a failed payment. */
+      } finally {
+        verificationEnCours = false;
       }
       if (abort.signal.aborted) return;
-      if (Date.now() - transaction!.since > 180000) {
+      if (transaction && Date.now() - transaction.since > 180000) {
         setTransaction(null);
         lock.current = false;
         setError(
@@ -98,14 +109,24 @@ export function MarketplacePayment({
         );
         return;
       }
-      timeout = setTimeout(poll, 4000);
+      timeout = setTimeout(poll, transaction ? 4000 : 10000);
     }
-    timeout = setTimeout(poll, 4000);
+    const verifierAuRetour = () => {
+      if (document.visibilityState === "visible") {
+        clearTimeout(timeout);
+        void poll();
+      }
+    };
+    timeout = setTimeout(poll, transaction ? 4000 : 10000);
+    window.addEventListener("focus", verifierAuRetour);
+    document.addEventListener("visibilitychange", verifierAuRetour);
     return () => {
       clearTimeout(timeout);
       abort.abort();
+      window.removeEventListener("focus", verifierAuRetour);
+      document.removeEventListener("visibilitychange", verifierAuRetour);
     };
-  }, [transaction, path, jeton]);
+  }, [doitRafraichir, transaction, path, jeton]);
   const paiementLivraison = order?.modePaiementMarketplace === "livraison";
   const paid = Boolean(order && (paiementLivraison || order.acompteRecu >= order.acompteDu));
   const complet = order?.modePaiementMarketplace === "complet";

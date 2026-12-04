@@ -71,6 +71,20 @@ export function estimatedDeposit(total: number): number {
   if (!Number.isSafeInteger(total) || total <= 0) return 0
   return Math.min(total, Math.max(1000, Math.ceil(total / 10)))
 }
+
+/**
+ * Le serveur persiste l'acompte comme une part des produits. L'interface
+ * affiche au client le montant global avance : produits + services choisis.
+ */
+export function avanceGlobaleFcfa(acompteProduitsFcfa: number, servicesFcfa: number): number {
+  return acompteProduitsFcfa + servicesFcfa
+}
+
+/** Convertit le montant global saisi par le client vers le contrat serveur. */
+export function acompteProduitsDepuisAvanceGlobale(avanceFcfa: number, servicesFcfa: number): number {
+  return avanceFcfa - servicesFcfa
+}
+
 export function checkedTotal(checked: CheckedLine[]): number {
   return checked.reduce((sum, item) => sum + (item.offer?.prixFcfa ?? item.line.price) * item.line.qty, 0)
 }
