@@ -78,9 +78,9 @@ export function ReglementCommande({ produitsFcfa, options, disponibleKati, choix
     <h2><ShopIcon name="shield"/>Paiement et options</h2>
     <fieldset className={styles.choixReglement}>
       <legend>Comment voulez-vous payer ?</legend>
-      <label><input type="radio" name="mode-paiement" disabled={completImpose} checked={!completImpose && choix.mode === 'acompte'} onChange={() => onChange({ ...choix, mode: 'acompte' })}/><span><b>Un acompte maintenant</b><small>Vous choisissez le montant ; le reste et les frais de livraison se règlent à la livraison.</small></span></label>
+      <label><input type="radio" name="mode-paiement" disabled={completImpose} checked={!completImpose && choix.mode === 'acompte'} onChange={() => onChange({ ...choix, mode: 'acompte' })}/><span><b>Une avance maintenant</b><small>Vous choisissez le montant ; le reste et les frais de livraison se règlent à la livraison.</small></span></label>
       <label><input type="radio" name="mode-paiement" checked={completImpose || choix.mode === 'complet'} onChange={() => onChange({ ...choix, mode: 'complet' })}/><span><b>Tout payer maintenant</b><small>Rien à régler au livreur.</small></span></label>
-      <label><input type="radio" name="mode-paiement" disabled={completImpose} checked={!completImpose && choix.mode === 'livraison'} onChange={() => onChange({ ...choix, mode: 'livraison' })}/><span><b>Tout payer à la livraison</b><small>Aucune avance en ligne ; produits, services et frais se règlent à la remise.</small></span></label>
+      <label><input type="radio" name="mode-paiement" disabled={completImpose} checked={!completImpose && choix.mode === 'livraison'} onChange={() => onChange({ ...choix, mode: 'livraison' })}/><span><b>Payer après commande (avance ou paiement complet via un canal du vendeur après contact)</b><small>Aucune avance en ligne ; produits, services et frais se règlent à la remise.</small></span></label>
       {completImpose ? <p className={styles.note} data-testid="complet-impose">L’expédition en agence se paie en totalité à la commande : rien n’est encaissé à l’agence.</p> : null}
     </fieldset>
 

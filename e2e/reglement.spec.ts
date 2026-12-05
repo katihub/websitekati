@@ -76,7 +76,7 @@ test('l’acompte, l’assurance décochée par défaut, l’installation et le 
 test('le paiement total a la livraison ne demande aucune avance', async ({ page }) => {
   await jusquaLaRevue(page)
   await page.getByTestId(`option-installation-${CATEGORIE}`).check()
-  await page.getByLabel(/Tout payer à la livraison/).check()
+  await page.getByLabel(/Payer après commande/).check()
   await expect(page.getByTestId('a-payer-maintenant')).toContainText(montant(0))
   await expect(page.getByTestId('a-payer-livraison')).toContainText(montant(298_000 + 2_000 + 7_500))
 })

@@ -91,7 +91,7 @@ test('sans compte : retrait gratuit, agence avec sa note et le paiement complet,
   await page.locator(`input[name="delivery-${B2}"]`).nth(1).check()
   await expect(page.getByTestId('frais-livraison')).toHaveText(/1[\s  ]250 FCFA/)
   await expect(page.getByTestId('complet-impose')).toBeVisible()
-  await expect(page.getByLabel(/Un acompte maintenant/)).toBeDisabled()
+  await expect(page.getByLabel(/Une avance maintenant/)).toBeDisabled()
   await expect(page.getByTestId('a-payer-livraison')).toHaveText('Rien à régler au livreur.')
   // Ni domicile, ni quartier ni repere.
   await expect(page.getByLabel('Repère')).toHaveCount(0)
