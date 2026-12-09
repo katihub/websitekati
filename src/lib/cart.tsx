@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -66,9 +67,6 @@ const MAX_QTY = 99
 
 let fallback = EMPTY
 const listeners = new Set<() => void>()
-const sansAbonnement = () => () => {}
-const navigateurPret = () => true
-const serveurNonPret = () => false
 
 function readRaw(): string {
   try {
@@ -120,7 +118,7 @@ function parse(raw: string): CartLine[] {
 /* -------------------------------------------------------------------------- */
 
 export interface CartState {
-  /** Vrai une fois que le navigateur a pu relire le panier persiste. */
+  /** Vrai après le montage client et l'hydratation initiale du panier. */
   readonly ready: boolean
   readonly lines: readonly CartLine[]
   readonly count: number
@@ -143,11 +141,16 @@ const CartContext = createContext<CartState | null>(null)
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const raw = useSyncExternalStore(subscribe, readRaw, () => EMPTY)
-  const ready = useSyncExternalStore(sansAbonnement, navigateurPret, serveurNonPret)
   const lines = useMemo(() => parse(raw), [raw])
 
+  const [ready, setReady] = useState(false)
   const [isOpen, setOpen] = useState(false)
   const [lastAdded, setLastAdded] = useState<string | null>(null)
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setReady(true))
+    return () => window.cancelAnimationFrame(frame)
+  }, [])
 
   const add = useCallback((line: Omit<CartLine, 'qty'>, qty = 1) => {
     const current = parse(readRaw())

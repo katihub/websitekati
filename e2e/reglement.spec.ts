@@ -75,8 +75,12 @@ test('l’acompte, l’assurance décochée par défaut, l’installation et le 
 
 test('le paiement total a la livraison ne demande aucune avance', async ({ page }) => {
   await jusquaLaRevue(page)
+  const reglement = page.getByTestId('reglement-commande')
+  const paiementApresCommande = page.getByLabel(/Payer après commande/)
+  await expect(reglement).toContainText('Avance ou paiement complet via un canal du vendeur après contact.')
+  await expect(page.getByText('Aucune avance en ligne ; produits, services et frais se règlent à la remise.')).toHaveCount(0)
   await page.getByTestId(`option-installation-${CATEGORIE}`).check()
-  await page.getByLabel(/Payer après commande/).check()
+  await paiementApresCommande.check()
   await expect(page.getByTestId('a-payer-maintenant')).toContainText(montant(0))
   await expect(page.getByTestId('a-payer-livraison')).toContainText(montant(298_000 + 2_000 + 7_500))
 })

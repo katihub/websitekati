@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { api } from '@/lib/api'
+import { api, telechargerApi } from '@/lib/api'
 import { capacitesCommandeVendeur, filtrerCommandesVendeur } from '@/lib/commandes-vendeur'
 import { libelleEtatPaiement, libelleModeReglement, type EtatPaiementCommande } from '@/lib/commandes'
 import { useMarketplaceLanguage } from '@/lib/language'
@@ -75,6 +75,7 @@ export function CommandesBoutique({ shopId, listing, onRefresh, onOpenPanel }: P
   const [statut, setStatut] = useState('')
   const [ligne, setLigne] = useState<{ commande: string; ligne: LigneCommandeBoutique } | null>(null)
   const [message, setMessage] = useState('')
+  const [telechargementEnCours, setTelechargementEnCours] = useState(false)
 
   const statutsDisponibles = useMemo(
     () => [...new Set(listing.elements.map(commande => commande.statut))],
@@ -102,6 +103,23 @@ export function CommandesBoutique({ shopId, listing, onRefresh, onOpenPanel }: P
       : `${ligne.ligne.produitNomCapture} est retiré de la commande ${ligne.commande}. Le client est prévenu.`)
     setLigne(null)
     await onRefresh()
+  }
+
+  async function telechargerFacture(reference: string) {
+    if (telechargementEnCours) return
+    setTelechargementEnCours(true)
+    setMessage('')
+    try {
+      await telechargerApi(
+        `/commandes/boutiques/${shopId}/${encodeURIComponent(reference)}/documents?document=facture&locale=${locale}`,
+        `${reference}-facture-${locale}.pdf`,
+      )
+      setMessage(en ? 'The shop invoice was downloaded.' : 'La facture de la boutique a été téléchargée.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : (en ? 'Unable to download the invoice.' : 'Impossible de télécharger la facture.'))
+    } finally {
+      setTelechargementEnCours(false)
+    }
   }
 
   return <section className={styles.ordersModule}>
@@ -175,7 +193,7 @@ export function CommandesBoutique({ shopId, listing, onRefresh, onOpenPanel }: P
           </header>
 
           <div className={styles.ordersActions}>
-            <button type="button" data-testid="seller-order-print" onClick={() => window.print()}><ShopIcon name="file" />{en ? 'Print' : 'Imprimer'}</button>
+            <button type="button" data-testid="seller-order-print" disabled={telechargementEnCours} onClick={() => void telechargerFacture(commande.reference)}><ShopIcon name="file" />{telechargementEnCours ? (en ? 'Downloading…' : 'Téléchargement…') : (en ? 'Download invoice' : 'Télécharger la facture')}</button>
             {capacites?.peutGererLivraison ? <button type="button" data-testid="seller-order-deliveries" onClick={() => onOpenPanel('deliveries')}><ShopIcon name="truck" />{en ? 'Manage delivery' : 'Gérer la livraison'}</button> : null}
             {capacites?.peutVoirPaiement ? <button type="button" data-testid="seller-order-payments" onClick={() => onOpenPanel('payments')}><ShopIcon name="wallet" />{en ? 'View payments' : 'Voir les paiements'}</button> : null}
           </div>
