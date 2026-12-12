@@ -7,6 +7,7 @@ import { api, ErreurApi } from '@/lib/api'
 import { formatPrice } from '@/lib/format'
 import type { PlanEchelonnement } from '@/lib/paiement-plusieurs-fois'
 import { usePaymentOperators } from '@/lib/payment-operators'
+import { useVerificationPaiement } from '@/lib/verification-paiement'
 
 const ATTENTE_MAX_MS = 180_000
 
@@ -32,7 +33,18 @@ export function PaiementVersement({ plan, versement, montantFcfa, libelle, onRec
   const [envoi, setEnvoi] = useState(false)
   const [attente, setAttente] = useState<{ transId: string; depuis: number } | null>(null)
   const [erreur, setErreur] = useState('')
+  const [relance, setRelance] = useState(0)
   const verrou = useRef(false)
+
+  // Même secours que les autres écrans : le webhook reste la voie principale,
+  // ce polling demande au backend de relire KratosPay s'il n'est pas arrivé.
+  useVerificationPaiement({
+    actif: Boolean(attente),
+    chemin: attente
+      ? `/paiements/echelonnement/${encodeURIComponent(versement)}/verification`
+      : null,
+    onPaye: () => setRelance((value) => value + 1),
+  })
 
   useEffect(() => {
     if (!attente) return
@@ -54,7 +66,7 @@ export function PaiementVersement({ plan, versement, montantFcfa, libelle, onRec
     }
     minuterie = setTimeout(relire, 4000)
     return () => { clearTimeout(minuterie); controleur.abort() }
-  }, [attente, plan, versement, onRecu])
+  }, [attente, plan, versement, onRecu, relance])
 
   async function payer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
