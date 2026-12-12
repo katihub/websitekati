@@ -8,6 +8,7 @@ import type { MarketplaceOrder } from "@/lib/marketplace-checkout";
 import { LIBELLE_MODE } from "@/lib/modes-livraison";
 import { useJetonSuivi } from "@/lib/suivi";
 import { usePaymentOperators } from "@/lib/payment-operators";
+import { verifierPaiementCommande } from "@/lib/payment-verification";
 import { ShopIcon } from "../ShopIcon";
 import { CheckoutHeading, TrustStrip, money } from "./CheckoutUi";
 import styles from "./checkout.module.css";
@@ -75,6 +76,8 @@ export function MarketplacePayment({
       && order.acompteRecu < order.acompteDu
       && !["annulee", "refusee", "close", "annulation_demandee"].includes(order.statut),
   );
+  const INTERVALLE_VERIFICATION_MS = 8000;
+  const INTERVALLE_MAX_VERIFICATION_MS = 15000;
   useEffect(() => {
     if (!doitRafraichir) return;
     const abort = new AbortController();
@@ -83,7 +86,28 @@ export function MarketplacePayment({
     async function poll() {
       if (verificationEnCours || abort.signal.aborted) return;
       verificationEnCours = true;
+      let prochainDelai = transaction ? INTERVALLE_VERIFICATION_MS : 10000;
       try {
+        if (transaction) {
+          try {
+            const statut = await verifierPaiementCommande(reference, jeton ?? undefined, abort.signal);
+            if (statut.statut === "echec") {
+              setTransaction(null);
+              lock.current = false;
+              setError("Le paiement a été refusé. Vous pouvez réessayer.");
+              return;
+            }
+            if (statut.retryAfterMs > 0) {
+              prochainDelai = Math.max(
+                INTERVALLE_VERIFICATION_MS,
+                Math.min(statut.retryAfterMs, INTERVALLE_MAX_VERIFICATION_MS),
+              );
+            }
+          } catch {
+            prochainDelai = INTERVALLE_MAX_VERIFICATION_MS;
+          }
+        }
+        if (abort.signal.aborted) return;
         const value = await api<MarketplaceOrder>(path, {
           signal: abort.signal,
           ...(jeton ? { jetonSuivi: jeton } : {}),
@@ -109,7 +133,7 @@ export function MarketplacePayment({
         );
         return;
       }
-      timeout = setTimeout(poll, transaction ? 4000 : 10000);
+      timeout = setTimeout(poll, prochainDelai);
     }
     const verifierAuRetour = () => {
       if (document.visibilityState === "visible") {
@@ -117,7 +141,7 @@ export function MarketplacePayment({
         void poll();
       }
     };
-    timeout = setTimeout(poll, transaction ? 4000 : 10000);
+    timeout = setTimeout(poll, transaction ? INTERVALLE_VERIFICATION_MS : 10000);
     window.addEventListener("focus", verifierAuRetour);
     document.addEventListener("visibilitychange", verifierAuRetour);
     return () => {
@@ -126,7 +150,7 @@ export function MarketplacePayment({
       window.removeEventListener("focus", verifierAuRetour);
       document.removeEventListener("visibilitychange", verifierAuRetour);
     };
-  }, [doitRafraichir, transaction, path, jeton]);
+  }, [doitRafraichir, transaction, path, reference, jeton]);
   const paiementLivraison = order?.modePaiementMarketplace === "livraison";
   const paid = Boolean(order && (paiementLivraison || order.acompteRecu >= order.acompteDu));
   const complet = order?.modePaiementMarketplace === "complet";

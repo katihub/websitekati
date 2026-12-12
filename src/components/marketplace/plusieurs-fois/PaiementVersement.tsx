@@ -7,8 +7,11 @@ import { api, ErreurApi } from '@/lib/api'
 import { formatPrice } from '@/lib/format'
 import type { PlanEchelonnement } from '@/lib/paiement-plusieurs-fois'
 import { usePaymentOperators } from '@/lib/payment-operators'
+import { verifierPaiementVersement } from '@/lib/payment-verification'
 
 const ATTENTE_MAX_MS = 180_000
+const INTERVALLE_VERIFICATION_MS = 8_000
+const INTERVALLE_MAX_VERIFICATION_MS = 15_000
 
 /**
  * PAYER UN VERSEMENT PREPARE. Le montant est relu par le serveur : la vitrine
@@ -39,6 +42,25 @@ export function PaiementVersement({ plan, versement, montantFcfa, libelle, onRec
     const controleur = new AbortController()
     let minuterie: ReturnType<typeof setTimeout>
     async function relire() {
+      let prochainDelai = INTERVALLE_VERIFICATION_MS
+      try {
+        const statut = await verifierPaiementVersement(versement, controleur.signal)
+        if (statut.statut === 'echec') {
+          verrou.current = false
+          setAttente(null)
+          setErreur('Le paiement a été refusé. Vous pouvez réessayer.')
+          return
+        }
+        if (statut.retryAfterMs > 0) {
+          prochainDelai = Math.max(
+            INTERVALLE_VERIFICATION_MS,
+            Math.min(statut.retryAfterMs, INTERVALLE_MAX_VERIFICATION_MS),
+          )
+        }
+      } catch {
+        prochainDelai = INTERVALLE_MAX_VERIFICATION_MS
+      }
+      if (controleur.signal.aborted) return
       try {
         const lu = await api<PlanEchelonnement>(`/marketplace/echelonnement/plans/${encodeURIComponent(plan)}`, { signal: controleur.signal })
         if (controleur.signal.aborted) return
@@ -50,9 +72,9 @@ export function PaiementVersement({ plan, versement, montantFcfa, libelle, onRec
         setErreur('La confirmation prend du temps. Actualisez la page dans quelques minutes avant de relancer un paiement.')
         return
       }
-      minuterie = setTimeout(relire, 4000)
+      minuterie = setTimeout(relire, prochainDelai)
     }
-    minuterie = setTimeout(relire, 4000)
+    minuterie = setTimeout(relire, INTERVALLE_VERIFICATION_MS)
     return () => { clearTimeout(minuterie); controleur.abort() }
   }, [attente, plan, versement, onRecu])
 

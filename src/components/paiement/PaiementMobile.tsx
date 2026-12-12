@@ -7,6 +7,7 @@ import { formatPrice } from '@/lib/format'
 import { useAccount } from '@/lib/account'
 import { shopWhatsapp, whatsappHref } from '@/lib/comptoirs'
 import { usePaymentOperators } from '@/lib/payment-operators'
+import { verifierPaiementCommande } from '@/lib/payment-verification'
 
 /**
  * PAYER SA COMMANDE DEPUIS SON TELEPHONE.
@@ -30,8 +31,9 @@ import { usePaymentOperators } from '@/lib/payment-operators'
 
 /** How long to keep watching before saying so plainly. */
 const ATTENTE_MAX_MS = 180_000
-/** Between two checks: the backend learns of the payment from Kratospay, not from this screen. */
-const INTERVALLE_MS = 4_000
+/** The backend response includes a cooldown; keep a modest order refresh cadence. */
+const INTERVALLE_MS = 8_000
+const INTERVALLE_MAX_MS = 15_000
 
 type Etat =
   | { phase: 'saisie' }
@@ -134,13 +136,11 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
   }, [])
 
   /**
-   * WATCHES THE ORDER, NOT THE GATEWAY.
+   * REQUESTS A BACKEND VERIFICATION, THEN READS THE ORDER.
    *
-   * Asking the gateway from here would be the obvious move — and the wrong
-   * one. It would need the API key in the browser, and above all it answers
-   * a different question: whether the GATEWAY thinks it collected, not
-   * whether the SHOP considers the order settled. Only the backend closes an
-   * order, so only the order can be believed.
+   * The browser never calls KratosPay or holds its API key. KatiMarket checks
+   * the provider, applies the result, and the order remains the source of truth
+   * for what the shop considers settled.
    */
   useEffect(() => {
     if (reste <= 0 || etat.phase === 'paye') return
@@ -151,7 +151,23 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
     const verifier = async () => {
       if (!vivant.current || controleur.signal.aborted || verificationEnCours) return
       verificationEnCours = true
+      let prochainDelai = INTERVALLE_MS
       try {
+        if (debut !== null) {
+          try {
+            const statut = await verifierPaiementCommande(commande.reference, jeton ?? undefined, controleur.signal)
+            if (statut.statut === 'echec') {
+              setEtat({ phase: 'echec', message: 'Le paiement a été refusé. Vous pouvez réessayer.' })
+              return
+            }
+            if (statut.retryAfterMs > 0) {
+              prochainDelai = Math.max(INTERVALLE_MS, Math.min(statut.retryAfterMs, INTERVALLE_MAX_MS))
+            }
+          } catch {
+            prochainDelai = INTERVALLE_MAX_MS
+          }
+        }
+        if (controleur.signal.aborted) return
         const fraiche = await api<Commande>(
           jeton
             ? `/commandes/sans-compte/${encodeURIComponent(commande.reference)}`
@@ -181,7 +197,7 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
         })
         return
       }
-      minuteur = setTimeout(verifier, debut === null ? 10_000 : INTERVALLE_MS)
+      minuteur = setTimeout(verifier, debut === null ? 10_000 : prochainDelai)
     }
     const verifierAuRetour = () => {
       if (document.visibilityState === 'visible') {
