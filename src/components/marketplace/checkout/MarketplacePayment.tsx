@@ -8,7 +8,7 @@ import type { MarketplaceOrder } from "@/lib/marketplace-checkout";
 import { LIBELLE_MODE } from "@/lib/modes-livraison";
 import { useJetonSuivi } from "@/lib/suivi";
 import { usePaymentOperators } from "@/lib/payment-operators";
-import { verifierPaiementCommande } from "@/lib/payment-verification";
+import { useVerificationPaiement } from "@/lib/verification-paiement";
 import { ShopIcon } from "../ShopIcon";
 import { CheckoutHeading, TrustStrip, money } from "./CheckoutUi";
 import styles from "./checkout.module.css";
@@ -77,7 +77,6 @@ export function MarketplacePayment({
       && !["annulee", "refusee", "close", "annulation_demandee"].includes(order.statut),
   );
   const INTERVALLE_VERIFICATION_MS = 8000;
-  const INTERVALLE_MAX_VERIFICATION_MS = 15000;
   useEffect(() => {
     if (!doitRafraichir) return;
     const abort = new AbortController();
@@ -86,27 +85,7 @@ export function MarketplacePayment({
     async function poll() {
       if (verificationEnCours || abort.signal.aborted) return;
       verificationEnCours = true;
-      let prochainDelai = transaction ? INTERVALLE_VERIFICATION_MS : 10000;
       try {
-        if (transaction) {
-          try {
-            const statut = await verifierPaiementCommande(reference, jeton ?? undefined, abort.signal);
-            if (statut.statut === "echec") {
-              setTransaction(null);
-              lock.current = false;
-              setError("Le paiement a été refusé. Vous pouvez réessayer.");
-              return;
-            }
-            if (statut.retryAfterMs > 0) {
-              prochainDelai = Math.max(
-                INTERVALLE_VERIFICATION_MS,
-                Math.min(statut.retryAfterMs, INTERVALLE_MAX_VERIFICATION_MS),
-              );
-            }
-          } catch {
-            prochainDelai = INTERVALLE_MAX_VERIFICATION_MS;
-          }
-        }
         if (abort.signal.aborted) return;
         const value = await api<MarketplaceOrder>(path, {
           signal: abort.signal,
@@ -133,7 +112,7 @@ export function MarketplacePayment({
         );
         return;
       }
-      timeout = setTimeout(poll, prochainDelai);
+      timeout = setTimeout(poll, transaction ? INTERVALLE_VERIFICATION_MS : 10000);
     }
     const verifierAuRetour = () => {
       if (document.visibilityState === "visible") {
@@ -164,6 +143,23 @@ export function MarketplacePayment({
         order.statut,
       ),
   );
+  // Le webhook reste le canal principal ; ce polling de secours demande au
+  // backend de relire KratosPay quand la notification n'est pas arrivée.
+  useVerificationPaiement({
+    actif: Boolean(transaction) && !paid && !closed,
+    chemin: transaction
+      ? jeton
+        ? `/paiements/sans-compte/commandes/${encodeURIComponent(reference)}/verification`
+        : `/paiements/commandes/${encodeURIComponent(reference)}/verification`
+      : null,
+    jetonSuivi: jeton,
+    onPaye: () => setRetry((value) => value + 1),
+    onEchec: () => {
+      setTransaction(null);
+      lock.current = false;
+      setError("Le paiement a été refusé. Vous pouvez réessayer.");
+    },
+  });
   const operatorChoices: ReadonlyArray<
     readonly ["" | "orange" | "mtn", string]
   > = [

@@ -7,7 +7,7 @@ import { formatPrice } from '@/lib/format'
 import { useAccount } from '@/lib/account'
 import { shopWhatsapp, whatsappHref } from '@/lib/comptoirs'
 import { usePaymentOperators } from '@/lib/payment-operators'
-import { verifierPaiementCommande } from '@/lib/payment-verification'
+import { useVerificationPaiement } from '@/lib/verification-paiement'
 
 /**
  * PAYER SA COMMANDE DEPUIS SON TELEPHONE.
@@ -33,7 +33,6 @@ import { verifierPaiementCommande } from '@/lib/payment-verification'
 const ATTENTE_MAX_MS = 180_000
 /** The backend response includes a cooldown; keep a modest order refresh cadence. */
 const INTERVALLE_MS = 8_000
-const INTERVALLE_MAX_MS = 15_000
 
 type Etat =
   | { phase: 'saisie' }
@@ -129,11 +128,27 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
     commande.resteAPayer <= 0 ? { phase: 'paye' } : { phase: 'saisie' },
   )
   const [reste, setReste] = useState(commande.resteAPayer)
+  const [relance, setRelance] = useState(0)
   const vivant = useRef(true)
 
   useEffect(() => () => {
     vivant.current = false
   }, [])
+
+  // Polling de secours : demande au backend de relire KratosPay, sans jamais
+  // exposer la clé API au navigateur. Le backend applique le statut de façon
+  // idempotente et impose son cooldown par transaction.
+  useVerificationPaiement({
+    actif: etat.phase === 'attente',
+    chemin: etat.phase === 'attente'
+      ? jeton
+        ? `/paiements/sans-compte/commandes/${encodeURIComponent(commande.reference)}/verification`
+        : `/paiements/commandes/${encodeURIComponent(commande.reference)}/verification`
+      : null,
+    jetonSuivi: jeton,
+    onPaye: () => setRelance((value) => value + 1),
+    onEchec: () => setEtat({ phase: 'echec', message: 'Le paiement a été refusé. Vous pouvez réessayer.' }),
+  })
 
   /**
    * REQUESTS A BACKEND VERIFICATION, THEN READS THE ORDER.
@@ -151,22 +166,7 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
     const verifier = async () => {
       if (!vivant.current || controleur.signal.aborted || verificationEnCours) return
       verificationEnCours = true
-      let prochainDelai = INTERVALLE_MS
       try {
-        if (debut !== null) {
-          try {
-            const statut = await verifierPaiementCommande(commande.reference, jeton ?? undefined, controleur.signal)
-            if (statut.statut === 'echec') {
-              setEtat({ phase: 'echec', message: 'Le paiement a été refusé. Vous pouvez réessayer.' })
-              return
-            }
-            if (statut.retryAfterMs > 0) {
-              prochainDelai = Math.max(INTERVALLE_MS, Math.min(statut.retryAfterMs, INTERVALLE_MAX_MS))
-            }
-          } catch {
-            prochainDelai = INTERVALLE_MAX_MS
-          }
-        }
         if (controleur.signal.aborted) return
         const fraiche = await api<Commande>(
           jeton
@@ -197,7 +197,7 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
         })
         return
       }
-      minuteur = setTimeout(verifier, debut === null ? 10_000 : prochainDelai)
+      minuteur = setTimeout(verifier, debut === null ? 10_000 : INTERVALLE_MS)
     }
     const verifierAuRetour = () => {
       if (document.visibilityState === 'visible') {
@@ -215,7 +215,7 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
       window.removeEventListener('focus', verifierAuRetour)
       document.removeEventListener('visibilitychange', verifierAuRetour)
     }
-  }, [etat, reste, commande.reference, jeton])
+  }, [etat, reste, commande.reference, jeton, relance])
 
   const payer = useCallback(async () => {
     if (etat.phase === 'envoi' || etat.phase === 'attente') return
