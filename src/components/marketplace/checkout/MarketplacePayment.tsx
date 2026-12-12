@@ -8,6 +8,7 @@ import type { MarketplaceOrder } from "@/lib/marketplace-checkout";
 import { LIBELLE_MODE } from "@/lib/modes-livraison";
 import { useJetonSuivi } from "@/lib/suivi";
 import { usePaymentOperators } from "@/lib/payment-operators";
+import { useVerificationPaiement } from "@/lib/verification-paiement";
 import { ShopIcon } from "../ShopIcon";
 import { CheckoutHeading, TrustStrip, money } from "./CheckoutUi";
 import styles from "./checkout.module.css";
@@ -140,6 +141,18 @@ export function MarketplacePayment({
         order.statut,
       ),
   );
+  // Le webhook reste le canal principal ; ce polling de secours demande au
+  // backend de relire KratosPay quand la notification n'est pas arrivée.
+  useVerificationPaiement({
+    actif: Boolean(transaction) && !paid && !closed,
+    chemin: transaction
+      ? jeton
+        ? `/paiements/sans-compte/commandes/${encodeURIComponent(reference)}/verification`
+        : `/paiements/commandes/${encodeURIComponent(reference)}/verification`
+      : null,
+    jetonSuivi: jeton,
+    onPaye: () => setRetry((value) => value + 1),
+  });
   const operatorChoices: ReadonlyArray<
     readonly ["" | "orange" | "mtn", string]
   > = [

@@ -7,6 +7,7 @@ import { formatPrice } from '@/lib/format'
 import { useAccount } from '@/lib/account'
 import { shopWhatsapp, whatsappHref } from '@/lib/comptoirs'
 import { usePaymentOperators } from '@/lib/payment-operators'
+import { useVerificationPaiement } from '@/lib/verification-paiement'
 
 /**
  * PAYER SA COMMANDE DEPUIS SON TELEPHONE.
@@ -127,11 +128,26 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
     commande.resteAPayer <= 0 ? { phase: 'paye' } : { phase: 'saisie' },
   )
   const [reste, setReste] = useState(commande.resteAPayer)
+  const [relance, setRelance] = useState(0)
   const vivant = useRef(true)
 
   useEffect(() => () => {
     vivant.current = false
   }, [])
+
+  // Polling de secours : demande au backend de relire KratosPay, sans jamais
+  // exposer la clé API au navigateur. Le backend applique le statut de façon
+  // idempotente et impose son cooldown par transaction.
+  useVerificationPaiement({
+    actif: etat.phase === 'attente',
+    chemin: etat.phase === 'attente'
+      ? jeton
+        ? `/paiements/sans-compte/commandes/${encodeURIComponent(commande.reference)}/verification`
+        : `/paiements/commandes/${encodeURIComponent(commande.reference)}/verification`
+      : null,
+    jetonSuivi: jeton,
+    onPaye: () => setRelance((value) => value + 1),
+  })
 
   /**
    * WATCHES THE ORDER, NOT THE GATEWAY.
@@ -199,7 +215,7 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
       window.removeEventListener('focus', verifierAuRetour)
       document.removeEventListener('visibilitychange', verifierAuRetour)
     }
-  }, [etat, reste, commande.reference, jeton])
+  }, [etat, reste, commande.reference, jeton, relance])
 
   const payer = useCallback(async () => {
     if (etat.phase === 'envoi' || etat.phase === 'attente') return
