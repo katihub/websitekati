@@ -35,6 +35,7 @@ export function MarketplacePayment({
   const [transaction, setTransaction] = useState<{
     id: string;
     since: number;
+    instruction: string;
   } | null>(null);
   const [retry, setRetry] = useState(0);
   const lock = useRef(false);
@@ -185,7 +186,11 @@ export function MarketplacePayment({
     const abort = new AbortController();
     controller.current = abort;
     try {
-      const result = await api<{ transId: string; montant: number }>(
+      const result = await api<{
+        transId: string;
+        montant: number;
+        instruction: string;
+      }>(
         jeton ? "/paiements/sans-compte/direct" : "/paiements/direct",
         {
           methode: "POST",
@@ -199,7 +204,11 @@ export function MarketplacePayment({
         },
       );
       if (!abort.signal.aborted)
-        setTransaction({ id: result.transId, since: Date.now() });
+        setTransaction({
+          id: result.transId,
+          since: Date.now(),
+          instruction: result.instruction,
+        });
     } catch (cause) {
       if (!abort.signal.aborted) {
         lock.current = false;
@@ -327,8 +336,9 @@ export function MarketplacePayment({
                     <div>
                       <b>Validez la demande sur votre téléphone.</b>
                       <p>
-                        Ne saisissez jamais votre code secret sur KatiMarket.
-                        Nous attendons la confirmation du prestataire.
+                        {transaction.instruction} Ne saisissez jamais votre
+                        code secret sur KatiMarket. Nous attendons la
+                        confirmation du prestataire.
                       </p>
                       <small>Transaction : {transaction.id}</small>
                     </div>

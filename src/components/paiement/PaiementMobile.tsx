@@ -37,7 +37,7 @@ const INTERVALLE_MS = 8_000
 type Etat =
   | { phase: 'saisie' }
   | { phase: 'envoi' }
-  | { phase: 'attente'; transId: string; depuis: number }
+  | { phase: 'attente'; transId: string; depuis: number; instruction: string }
   | { phase: 'paye' }
   | { phase: 'echec'; message: string }
 
@@ -222,7 +222,7 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
     setEtat({ phase: 'envoi' })
 
     try {
-      const reponse = await api<{ transId: string; montant: number }>(
+      const reponse = await api<{ transId: string; montant: number; instruction: string }>(
         jeton ? '/paiements/sans-compte/direct' : '/paiements/direct',
         {
           methode: 'POST',
@@ -234,7 +234,12 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
           jetonSuivi: jeton ?? undefined,
         },
       )
-      setEtat({ phase: 'attente', transId: reponse.transId, depuis: Date.now() })
+      setEtat({
+        phase: 'attente',
+        transId: reponse.transId,
+        depuis: Date.now(),
+        instruction: reponse.instruction,
+      })
     } catch (erreur) {
       setEtat({ phase: 'echec', message: expliquer(erreur) })
     }
@@ -273,8 +278,8 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
             Composez votre code sur le {telephone}
           </p>
           <p className="mt-1 text-small text-ink-2">
-            Une demande de paiement vient d’être envoyée sur ce téléphone. Cette page se met à
-            jour toute seule dès que le règlement nous parvient — ne la fermez pas.
+            {etat.instruction} Cette page se met à jour toute seule dès que le règlement nous
+            parvient — ne la fermez pas.
           </p>
           {/* Naming the transaction is not decoration: it is what the counter
               asks for when a customer calls to say the money left. */}

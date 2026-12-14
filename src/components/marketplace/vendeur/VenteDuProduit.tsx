@@ -3,6 +3,7 @@
 import { useState } from 'react'
 
 import { api, ErreurApi } from '@/lib/api'
+import { MAX_QUANTITE_MAXIMALE } from '@/lib/variantes-produit'
 import { libelleStatutStock, STATUTS_STOCK, type StatutStock } from '@/lib/stock'
 import { AutresCategories } from './AutresCategories'
 import { categoriesRangeables, libelleMois, useCategoriesMarketplace } from './categories'
@@ -17,6 +18,7 @@ import styles from './prix-variantes.module.css'
 export type OffreDuProduit = OffreVariante & {
   referenceVendeur: string
   prixReferenceFcfa?: number | null
+  quantiteMaximale?: number | null
   statutStock?: StatutStock
   delaiMaxJours?: number | null
   etat?: string | null
@@ -24,7 +26,7 @@ export type OffreDuProduit = OffreVariante & {
   stock?: { quantite: number; quantiteReservee: number; quantiteRenseignee: boolean } | null
 }
 
-type Brouillon = { prix: string; prixBarre: string; minimum: string; statut: StatutStock }
+type Brouillon = { prix: string; prixBarre: string; minimum: string; maximum: string; statut: StatutStock }
 const REVISIONS_OUVERTES = ['soumise', 'en_verification']
 const ETATS: Record<string, string> = { neuf: 'Neuf', reconditionne: 'Reconditionné', occasion: 'Occasion' }
 const erreur = (cause: unknown) => (cause instanceof ErreurApi || cause instanceof Error ? cause.message : 'L’action n’a pas pu aboutir.')
@@ -35,6 +37,7 @@ const depuis = (offre: OffreDuProduit): Brouillon => {
     prix: String(offre.prixFcfa ?? base?.prixFcfa ?? ''),
     prixBarre: String(offre.prixReferenceFcfa ?? base?.prixReferenceFcfa ?? ''),
     minimum: String(offre.quantiteMinimale ?? base?.quantiteMinimale ?? 1),
+    maximum: String(offre.quantiteMaximale ?? base?.quantiteMaximale ?? ''),
     statut: offre.statutStock ?? 'en_stock',
   }
 }
@@ -76,13 +79,14 @@ export function VenteDuProduit({ boutiqueId, produit, offres, onRefresh, direct 
 
   const enregistrerLigne = (offre: OffreDuProduit) => agir(offre.id, async () => {
     const avant = depuis(offre); const apres = brouillons[offre.id] ?? avant
-    const prix = Number(apres.prix); const prixBarre = apres.prixBarre.trim() ? Number(apres.prixBarre) : null; const minimum = Number(apres.minimum)
+    const prix = Number(apres.prix); const prixBarre = apres.prixBarre.trim() ? Number(apres.prixBarre) : null; const minimum = Number(apres.minimum); const maximum = apres.maximum.trim() ? Number(apres.maximum) : null
     if (!Number.isInteger(prix) || prix < 1) throw new Error('Indiquez un prix valide en FCFA.')
     if (prixBarre !== null && (!Number.isInteger(prixBarre) || prixBarre <= prix)) throw new Error('Le prix barré doit être supérieur au prix de vente.')
     if (!Number.isInteger(minimum) || minimum < 1) throw new Error('Le minimum commandable est d’au moins 1.')
+    if (maximum !== null && (!Number.isInteger(maximum) || maximum < minimum || maximum > MAX_QUANTITE_MAXIMALE)) throw new Error(`Le maximum commandable doit être supérieur ou égal au minimum, sans dépasser ${MAX_QUANTITE_MAXIMALE.toLocaleString('fr-FR')}.`)
     const racine = `/marketplace/boutiques/${boutiqueId}/offres/${offre.id}`
     if (apres.prix !== avant.prix || apres.prixBarre !== avant.prixBarre) await api(`${racine}/prix`, { methode: 'POST', corps: { prixFcfa: prix, prixReferenceFcfa: prixBarre } })
-    if (apres.minimum !== avant.minimum) await api(`${racine}/conditions`, { methode: 'POST', corps: { quantiteMinimale: minimum } })
+    if (apres.minimum !== avant.minimum || apres.maximum !== avant.maximum) await api(`${racine}/conditions`, { methode: 'POST', corps: { quantiteMinimale: minimum, quantiteMaximale: maximum } })
     if (apres.statut !== avant.statut) await api(`${racine}/statut-stock`, { methode: 'POST', corps: { statutStock: apres.statut } })
     setBrouillons((liste) => Object.fromEntries(Object.entries(liste).filter(([id]) => id !== offre.id)))
   }, `${offre.libelleVariante ?? produit.nom} : enregistré et publié.`)
@@ -103,7 +107,7 @@ export function VenteDuProduit({ boutiqueId, produit, offres, onRefresh, direct 
       await api(`/marketplace/boutiques/${boutiqueId}/offres/${offre.id}/revisions`, { methode: 'POST', corps: {
         titre: derniere.titre, description: derniere.description ?? undefined, prixFcfa: Number(depuis(offre).prix) || derniere.prixFcfa,
         prixReferenceFcfa: Number(depuis(offre).prixBarre) || undefined, etat, garantieMois: mois, modesLivraison: derniere.modesLivraison, villesLivraison: derniere.villesLivraison,
-        delaiMaxJours: Number(delai), quantiteMinimale: Number(depuis(offre).minimum) || 1, libelleVariante: derniere.libelleVariante ?? offre.libelleVariante ?? undefined,
+        delaiMaxJours: Number(delai), quantiteMinimale: Number(depuis(offre).minimum) || 1, quantiteMaximale: derniere.quantiteMaximale ?? offre.quantiteMaximale ?? null, libelleVariante: derniere.libelleVariante ?? offre.libelleVariante ?? undefined,
         attributsVariante: derniere.attributsVariante ?? offre.attributsVariante ?? undefined,
       } })
     }
@@ -126,7 +130,7 @@ export function VenteDuProduit({ boutiqueId, produit, offres, onRefresh, direct 
       <header><h3 id="fiche-variantes">Prix et variantes</h3><Badge direct /></header>
       <p className={styles.aide}>{direct ? 'Chaque ligne s’enregistre séparément et se publie aussitôt, nouvelles variantes comprises.' : 'Chaque ligne s’enregistre séparément et se publie aussitôt. Une variante nouvellement ajoutée passe par la validation.'}</p>
       {offres.length ? <div className={styles.scroll}><table className={styles.table}>
-        <thead><tr><th>Variante</th><th>Référence</th><th>Prix FCFA</th><th>Prix barré</th><th>Minimum commandable</th><th>Statut du stock</th><th><span className={styles.sr}>Enregistrer</span></th></tr></thead>
+        <thead><tr><th>Variante</th><th>Référence</th><th>Prix FCFA</th><th>Prix barré</th><th>Minimum commandable</th><th>Maximum commandable <small>(facultatif)</small></th><th>Statut du stock</th><th><span className={styles.sr}>Enregistrer</span></th></tr></thead>
         <tbody>{offres.map((offre) => {
           const valeur = brouillons[offre.id] ?? depuis(offre)
           const changer = (champ: keyof Brouillon, texte: string) => setBrouillons((actuels) => ({ ...actuels, [offre.id]: { ...(actuels[offre.id] ?? depuis(offre)), [champ]: texte } }))
@@ -138,6 +142,7 @@ export function VenteDuProduit({ boutiqueId, produit, offres, onRefresh, direct 
             <td><input aria-label={`Prix de ${nom}`} inputMode="numeric" value={valeur.prix} onChange={(e) => changer('prix', e.target.value)} /></td>
             <td><input aria-label={`Prix barré de ${nom}`} inputMode="numeric" value={valeur.prixBarre} placeholder="Aucun" onChange={(e) => changer('prixBarre', e.target.value)} /></td>
             <td><input aria-label={`Minimum commandable de ${nom}`} inputMode="numeric" value={valeur.minimum} onChange={(e) => changer('minimum', e.target.value)} /></td>
+            <td><input aria-label={`Maximum commandable de ${nom}`} inputMode="numeric" placeholder="Aucun" value={valeur.maximum} onChange={(e) => changer('maximum', e.target.value)} /></td>
             <td><select aria-label={`Statut du stock de ${nom}`} value={valeur.statut} onChange={(e) => changer('statut', e.target.value)}>{STATUTS_STOCK.map((statut) => <option key={statut} value={statut}>{libelleStatutStock(statut)}</option>)}</select></td>
             <td><button type="button" className={styles.enregistrer} disabled={!modifie || occupe === offre.id} onClick={() => void enregistrerLigne(offre)} data-testid={`fiche-enregistrer-${offre.id}`}>{occupe === offre.id ? '…' : 'Enregistrer'}</button></td>
           </tr>

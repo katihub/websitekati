@@ -113,6 +113,24 @@ test('sans compte : retrait gratuit, agence avec sa note et le paiement complet,
   await expect(page.getByText('Retrait à la boutique')).toBeVisible()
   await expect(page.getByText(/Expédition en agence · Général Express, Bafoussam/)).toBeVisible()
 
+  simulee
+    .quand('POST', /^\/paiements\/sans-compte\/direct$/, {
+      transId: 'KM-INV123',
+      montant: 176_250,
+      statut: 'en_attente',
+      instruction: 'Une demande de paiement vient d’être envoyée sur ce téléphone. Si elle ne s’affiche pas automatiquement, composez #150*50# pour Orange Money ou *126# pour MTN Mobile Money, puis suivez les instructions à l’écran et validez avec votre code secret.',
+    })
+    .quand('POST', /^\/paiements\/sans-compte\/commandes\/CM-INV123\/verification$/, {
+      transId: 'KM-INV123',
+      statut: 'en_attente',
+      isTerminal: false,
+      retryAfterMs: 60_000,
+    })
+  await page.getByLabel('Numéro à débiter').fill('677123456')
+  await page.getByRole('button', { name: /Payer/ }).click()
+  await expect(page.getByRole('status')).toContainText('#150*50#')
+  await expect(page.getByRole('status')).toContainText('*126#')
+
   const [envoi] = simulee.appelsVers('POST', /^\/marketplace\/commandes\/sans-compte$/)
   expect(envoi!.corps).toMatchObject({
     livraisons: [{ boutiqueId: B1, mode: 'retrait' }, { boutiqueId: B2, mode: 'agence', noteAgence: 'Général Express, Bafoussam', villeDepartId: VILLE_DOUALA, villeArriveeId: VILLE_KRIBI }],

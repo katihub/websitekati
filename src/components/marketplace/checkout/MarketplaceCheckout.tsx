@@ -132,10 +132,13 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
 
   // Les choix de reglement : l'assurance est decochee par defaut, le client la coche s'il la veut ; l'agence impose le paiement complet.
   const [choix, setChoix] = useState<ChoixReglement>({ mode: 'acompte', acompteProduitsFcfa: null, assurance: false, installations: [], katiUtilises: 0 })
-  const modePaiement = enAgence ? 'complet' : choix.mode
   const minimumAcompte = estimatedDeposit(total)
   const acompteProduitsFcfa = choix.acompteProduitsFcfa ?? minimumAcompte
   const options = useOptionsServices(lines.flatMap(line => line.offerId ? [line.offerId] : []))
+  const choixActif = options && !options.paiementApresCommandeActif && choix.mode === 'livraison'
+    ? { ...choix, mode: 'acompte' as const }
+    : choix
+  const modePaiement = enAgence ? 'complet' : choixActif.mode
   const disponibleKati = useDisponibleKati(Boolean(session))
   const politiqueKati = usePolitiqueKati()
   const installationsRetenues = (options?.installations ?? []).filter(installation => choix.installations.includes(installation.categorieId))
@@ -314,7 +317,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
         </div>) : null}
       </section>
 
-      <ReglementCommande produitsFcfa={total} options={options} disponibleKati={session ? disponibleKati : null} choix={choix} onChange={setChoix} completImpose={enAgence}/>
+      <ReglementCommande produitsFcfa={total} options={options} disponibleKati={session ? disponibleKati : null} choix={choixActif} onChange={setChoix} completImpose={enAgence}/>
       <section className={styles.panel}>
         <div className={styles.depositExplanation} data-testid="a-payer-maintenant"><b>{money(reglement.aPayerMaintenantFcfa)}</b><span>{modePaiement === 'livraison' ? 'Aucune avance : la commande est confirmée maintenant et son montant est réglé à la remise.' : reglement.aPayerMaintenantFcfa === 0 ? 'Rien à payer maintenant : vos KATI couvrent l’acompte. La commande sera confirmée dès son enregistrement.' : `À régler par Orange Money ou MTN Mobile Money, juste après l’enregistrement de la commande${modePaiement === 'acompte' ? ` : votre acompte de ${money(reglement.produitsPayesAvanceFcfa)} sur les produits` : ''}${reglement.assuranceFcfa + reglement.installationFcfa ? ' et les services' : ''}${reglement.remiseKatiFcfa ? `, moins ${money(reglement.remiseKatiFcfa)} payés en KATI` : ''}.`}</span></div>
         <p data-testid="a-payer-livraison">{reglement.aPayerLivraisonFcfa ? `À la livraison : ${money(reglement.aPayerLivraisonFcfa)}${modePaiement !== 'complet' && fees ? `, dont ${money(fees)} de frais de livraison` : ''}.` : 'Rien à régler au livreur.'}</p>

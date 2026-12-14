@@ -51,6 +51,8 @@ export interface CartLine {
   readonly villesLivraison?: string[]
   /** MOQ de l'offre : la ligne ne descend pas en dessous. */
   readonly quantiteMinimale?: number
+  /** Plafond de commande défini par la boutique, s'il existe. */
+  readonly quantiteMaximale?: number | null
   /** Disponible au dernier ajout ; le serveur le reverifie avant la commande. */
   readonly disponible?: number
 }
@@ -157,7 +159,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const key = cartLineKey(line)
     const existing = current.find((l) => cartLineKey(l) === key)
     const minimum = Math.max(1, line.quantiteMinimale ?? 1)
-    const maximum = Math.min(Math.max(MAX_QTY, minimum), line.disponible ?? Number.POSITIVE_INFINITY)
+    const maximum = Math.min(Math.max(MAX_QTY, minimum), line.quantiteMaximale ?? Number.POSITIVE_INFINITY, line.disponible ?? Number.POSITIVE_INFINITY)
     writeRaw(
       existing
         ? current.map((l) =>
@@ -178,7 +180,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             if (cartLineKey(l) !== slug) return l
             // Le MOQ est un plancher : on retire la ligne, on ne la passe pas en dessous.
             const minimum = Math.max(1, l.quantiteMinimale ?? 1)
-            const maximum = Math.min(Math.max(MAX_QTY, minimum), l.disponible ?? Number.POSITIVE_INFINITY)
+            const maximum = Math.min(Math.max(MAX_QTY, minimum), l.quantiteMaximale ?? Number.POSITIVE_INFINITY, l.disponible ?? Number.POSITIVE_INFINITY)
             return { ...l, qty: Math.min(Math.max(qty, minimum), maximum) }
           }),
     )

@@ -10,6 +10,8 @@ assert.equal(checkedTotal(checked), 24000)
 assert.equal(checkLines([{ ...line, qty: 4 }], [product])[0].issue.includes('Stock'), true)
 assert.equal(checkLines([{ ...line, boutiqueId: 'autre' }], [product])[0].issue.includes('boutique'), true)
 assert.equal(checkLines([line], [])[0].issue.includes('disponible'), true)
+const tousModes = ['katihub', 'vendeur', 'retrait', 'agence']
+assert.deepEqual(groupDeliveries(checkLines([line], [{ ...product, offres: [{ ...offer, modesLivraison: tousModes }] }]))[0].modes, tousModes)
 const second = { ...offer, id: 'offre-b', modesLivraison: ['katihub'], villesLivraison: ['douala'] }
 const both = checkLines([line, { ...line, offerId: 'offre-b' }], [{ ...product, offres: [offer, second] }])
 const groupe = groupDeliveries(both)[0]

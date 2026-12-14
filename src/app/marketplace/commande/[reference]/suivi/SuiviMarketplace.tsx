@@ -12,12 +12,14 @@ import { LIBELLE_MODE, type DeliveryMode } from '@/lib/modes-livraison'
 import { useJetonSuivi } from '@/lib/suivi'
 import { useMarketplaceLanguage } from '@/lib/language'
 import { libelleEtatPaiement, type ResumePaiementCommande } from '@/lib/commandes'
+import { useAccount } from '@/lib/account'
+import { useSession } from '@/lib/session'
 
 type Evenement = { id: string; type: string; versStatut: string | null; motif: string | null; creeLe: string }
 type Ligne = { id: string; offreTitreCapture: string; quantite: number; quantiteLivree: number; quantiteRetournee: number; quantiteRemboursee: number; totalNetFcfa: number; quantiteRefusee?: number; refus?: { motif: string; remboursementDuFcfa: number; rembourseLe: string | null } | null }
 type Expedition = { id: string; reference: string; statut: string; ville: string; montantACollecterFcfa: number; livreeLe: string | null; evenements: Evenement[] }
 type SousCommande = { id: string; reference: string; statut: string; modeLivraison?: DeliveryMode; noteAgence?: string | null; boutique: { nom: string; slug: string }; lignes: Ligne[]; expeditions: Expedition[] }
-type Commande = { id: string; reference: string; statut: string; totalFermeTtc: number; acompteDu: number; acompteRecu: number; resteAPayer: number; paiement: ResumePaiementCommande; sousCommandes: SousCommande[]; kati?: KatiCommande }
+type Commande = { id: string; reference: string; statut: string; totalFermeTtc: number; acompteDu: number; acompteRecu: number; resteAPayer: number; paiement: ResumePaiementCommande; sousCommandes: SousCommande[]; confirmeParClient: boolean; recuLe: string | null; kati?: KatiCommande }
 
 /**
  * La commande : celle du compte connecte, ou, avec le jeton de son lien, une
@@ -73,15 +75,19 @@ type Fenetre =
 export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; jetonUrl?: string }) {
   const { locale } = useMarketplaceLanguage()
   const en = locale === 'en'
+  const { open: ouvrirCompte } = useAccount()
+  const { session } = useSession()
   // Le jeton du lien, ou celui garde par ce navigateur ; `undefined` tant qu'il n'est pas resolu.
   const jeton = useJetonSuivi(reference, jetonUrl)
   const [commande, setCommande] = useState<Commande | null>(null)
   const [demandes, setDemandes] = useState<Demande[]>([])
   const [erreur, setErreur] = useState('')
+  const [connexionRequise, setConnexionRequise] = useState(false)
   const [succes, setSucces] = useState('')
   const [chargement, setChargement] = useState(true)
   const [fenetre, setFenetre] = useState<Fenetre>(null)
   const [factureEnCours, setFactureEnCours] = useState(false)
+  const [confirmationEnCours, setConfirmationEnCours] = useState(false)
 
   const charger = useCallback(async (signal?: AbortSignal) => {
     setErreur('')
@@ -89,8 +95,12 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
       const lu = await lireCommande(reference, jeton ?? null, signal)
       setCommande(lu.commande)
       setDemandes(lu.demandes)
+      setConnexionRequise(false)
     } catch (cause) {
-      if (!signal?.aborted) setErreur(cause instanceof ErreurApi ? cause.message : (en ? 'Order tracking is temporarily unavailable.' : 'Le suivi est momentanément indisponible.'))
+      if (!signal?.aborted) {
+        setConnexionRequise(cause instanceof ErreurApi && cause.code === 401)
+        setErreur(cause instanceof ErreurApi ? cause.message : (en ? 'Order tracking is temporarily unavailable.' : 'Le suivi est momentanément indisponible.'))
+      }
     } finally {
       if (!signal?.aborted) setChargement(false)
     }
@@ -105,10 +115,12 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
           setCommande(lu.commande)
           setDemandes(lu.demandes)
           setErreur('')
+          setConnexionRequise(false)
         }
       })
       .catch((cause: unknown) => {
         if (!controleur.signal.aborted) {
+          setConnexionRequise(cause instanceof ErreurApi && cause.code === 401)
           setErreur(cause instanceof ErreurApi ? cause.message : (en ? 'Order tracking is temporarily unavailable.' : 'Le suivi est momentanément indisponible.'))
         }
       })
@@ -116,7 +128,7 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
         if (!controleur.signal.aborted) setChargement(false)
       })
     return () => controleur.abort()
-  }, [reference, jeton, en])
+  }, [reference, jeton, en, session])
 
   const paiementEnCours = commande?.paiement.etatGlobal === 'en_cours'
   useEffect(() => {
@@ -153,6 +165,24 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
       document.removeEventListener('visibilitychange', verifierAuRetour)
     }
   }, [reference, jeton, paiementEnCours])
+
+  async function confirmerReception() {
+    if (!commande || confirmationEnCours) return
+    setConfirmationEnCours(true)
+    setErreur('')
+    try {
+      const chemin = jeton
+        ? `/commandes/sans-compte/${encodeURIComponent(reference)}/recu`
+        : `/commandes/${encodeURIComponent(reference)}/recu`
+      await api(chemin, { methode: 'POST', ...(jeton ? { jetonSuivi: jeton } : {}) })
+      await charger()
+      setSucces(en ? 'You confirmed receipt of all parcels.' : 'Vous avez confirmé la réception de tous les colis.')
+    } catch (cause) {
+      setErreur(cause instanceof ErreurApi ? cause.message : (en ? 'Receipt could not be confirmed.' : 'La réception n’a pas pu être confirmée.'))
+    } finally {
+      setConfirmationEnCours(false)
+    }
+  }
 
   function ouvrir(prochaine: Fenetre) {
     setErreur('')
@@ -264,7 +294,14 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
   }
 
   if (chargement) return <main className="mx-auto max-w-5xl px-5 py-14"><p role="status">{en ? 'Loading order tracking…' : 'Chargement du suivi…'}</p></main>
-  if (!commande) return <main className="mx-auto max-w-3xl px-5 py-14"><p role="alert">{erreur || (en ? 'Order not found.' : 'Commande introuvable.')}</p></main>
+  if (!commande) return <main className="mx-auto max-w-3xl px-5 py-14">
+    {connexionRequise ? (
+      <section className="rounded-well border border-rule bg-space p-5">
+        <p className="text-small text-ink">{en ? 'Sign in to view and confirm this order.' : 'Connectez-vous pour consulter cette commande et en confirmer la réception.'}</p>
+        <button type="button" onClick={ouvrirCompte} className="press mt-4 inline-flex min-h-11 items-center rounded-control bg-secondary px-5 text-small font-bold text-on-surface">{en ? 'Sign in' : 'Se connecter'}</button>
+      </section>
+    ) : <p role="alert">{erreur || (en ? 'Order not found.' : 'Commande introuvable.')}</p>}
+  </main>
   const lienPaiement = `/marketplace/commande/${encodeURIComponent(commande.reference)}/paiement${jeton ? `?suivi=${encodeURIComponent(jeton)}` : ''}`
   const tentative = commande.paiement.derniereTentative
 
@@ -304,6 +341,21 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
           ) : null}
         </div>
       </section>
+      {commande.confirmeParClient ? (
+        <p className="mt-6 rounded-well border border-primary bg-space p-4 text-small text-primary" role="status" data-testid="reception-confirmee">
+          ✓ {en ? 'You confirmed receipt of all parcels.' : 'Vous avez confirmé la réception de tous les colis.'}
+        </p>
+      ) : commande.sousCommandes.length > 0 && commande.sousCommandes.every(groupe =>
+        groupe.expeditions.length > 0 && groupe.expeditions.every(expedition => expedition.statut === 'livree'),
+      ) ? (
+        <section className="mt-6 rounded-well border border-secondary bg-secondary p-4" data-testid="confirmer-reception-marketplace">
+          <p className="text-small font-semibold text-ink">{en ? 'Have you received all parcels?' : 'Avez-vous reçu tous les colis ?'}</p>
+          <p className="mt-1 text-micro text-ink-2">{en ? 'Confirm only after all items are in your hands.' : 'Confirmez seulement lorsque tous les articles sont en votre possession.'}</p>
+          <button type="button" onClick={() => void confirmerReception()} disabled={confirmationEnCours} className="press mt-3 inline-flex min-h-11 items-center rounded-control bg-secondary px-5 text-small font-bold text-on-surface disabled:opacity-60">
+            {confirmationEnCours ? (en ? 'Confirming…' : 'Confirmation…') : (en ? 'I received all parcels' : 'J’ai reçu tous les colis')}
+          </button>
+        </section>
+      ) : null}
       {commande.kati && commande.kati.points > 0 ? (
           <p className="mt-6 rounded-well border border-rule bg-space px-4 py-3 text-small text-ink" data-testid="kati-commande">
             {en ? 'This order earned you ' : 'Cette commande vous a rapporté '}<strong>{formatKati(commande.kati.points)}</strong>{commande.kati.liberes ? (en ? ', now available' : ', déjà disponibles') : commande.kati.disponibleLe ? `${en ? ', available on ' : ', disponibles le '}${new Intl.DateTimeFormat(en ? 'en-GB' : 'fr-CM', { dateStyle: 'medium' }).format(new Date(commande.kati.disponibleLe))}` : ''}. <Link href="/compte/kati" className="text-secondary underline underline-offset-2">{en ? 'My KATI' : 'Mes KATI'}</Link>
