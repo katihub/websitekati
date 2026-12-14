@@ -16,6 +16,7 @@ import { SessionProvider } from '@/lib/session'
 import { KatiAssistantLazy } from '@/components/assistant/KatiAssistantLazy'
 import { EmailVerificationBanner } from '@/components/account/EmailVerificationBanner'
 import { LanguageProvider } from '@/lib/language'
+import { MetaPixel } from '@/components/analytics/MetaPixel'
 
 const inter = localFont({ src: './fonts/inter-latin.woff2', weight: '100 900', variable: '--font-inter', display: 'swap' })
 const roboto = localFont({ src: './fonts/roboto-latin.woff2', weight: '100 900', variable: '--font-roboto', display: 'swap' })
@@ -71,6 +72,7 @@ gtag('config', 'G-VRKCEPMT7C');`}
           de service le lit avant de garder /hors-ligne : une copie sans rayons,
           prise pendant une panne, resterait sur le telephone du client. */}
       <body data-habillage="marketplace">
+        <MetaPixel />
         {/* Both providers wrap the document rather than a subtree: the masthead
             reads them, the drawer and the dialog render at the root, and the
             controls that fill them are inside the page. Nothing below is a
