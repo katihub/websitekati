@@ -3,9 +3,10 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 
 import { googleMerchantAccessToken } from '@/lib/google-merchant-auth'
-import { lireOffresMarketplace, type OffreMarketplace } from '@/lib/marketplace-data'
+import type { ListeOffresMarketplace, OffreMarketplace } from '@/lib/marketplace-data'
 
 const API = 'https://merchantapi.googleapis.com'
+const DELAI_CATALOGUE_MS = 15_000
 const LANGUE = 'fr'
 const PAYS = 'CM'
 const DEVISE = 'XAF'
@@ -124,7 +125,75 @@ function productInput(offre: OffreMarketplace): ProductInput | null {
 }
 
 async function lireToutesLesOffres(): Promise<OffreMarketplace[]> {
-  const premiere = await lireOffresMarketplace({ page: 1, taille: TAILLE_PAGE })
+  const base = (
+    process.env.GOOGLE_MERCHANT_CATALOG_API_URL
+    || process.env.NEXT_PUBLIC_API_URL
+    || ''
+  ).trim().replace(/\/+$/, '')
+  let baseUrl: URL
+  try {
+    baseUrl = new URL(base)
+    if (!['http:', 'https:'].includes(baseUrl.protocol) || baseUrl.username || baseUrl.password) {
+      throw new Error('invalid_url')
+    }
+  } catch {
+    throw new GoogleMerchantSyncError(
+      'URL du catalogue invalide. Configurez GOOGLE_MERCHANT_CATALOG_API_URL avec l’URL interne du backend Coolify.',
+      503,
+    )
+  }
+
+  const sharedSecret = process.env.REVALIDATION_SECRET?.trim()
+  if (!sharedSecret) {
+    throw new GoogleMerchantSyncError('REVALIDATION_SECRET est absent de la configuration du service de synchronisation.', 503)
+  }
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  headers['x-secret-service'] = sharedSecret
+
+  async function lirePage(page: number): Promise<ListeOffresMarketplace> {
+    const url = new URL('/v1/marketplace/offres', baseUrl)
+    url.searchParams.set('page', String(page))
+    url.searchParams.set('taille', String(TAILLE_PAGE))
+    let response: Response
+    try {
+      response = await fetch(url, {
+        headers,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(DELAI_CATALOGUE_MS),
+      })
+    } catch (error) {
+      throw new GoogleMerchantSyncError(
+        `Connexion au backend catalogue impossible : ${error instanceof Error ? error.message : String(error)}.`,
+        503,
+      )
+    }
+    if (!response.ok) {
+      const detail = response.headers.get('cf-mitigated') === 'challenge'
+        ? 'Cloudflare bloque la requête serveur; configurez GOOGLE_MERCHANT_CATALOG_API_URL sur le réseau interne Coolify.'
+        : `le backend a répondu HTTP ${response.status}.`
+      throw new GoogleMerchantSyncError(`Lecture du catalogue impossible : ${detail}`, 503)
+    }
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      throw new GoogleMerchantSyncError('Le backend a renvoyé un JSON de catalogue invalide.', 502)
+    }
+    if (
+      body === null
+      || typeof body !== 'object'
+      || !('offres' in body)
+      || !Array.isArray(body.offres)
+      || !('pagination' in body)
+      || body.pagination === null
+      || typeof body.pagination !== 'object'
+    ) {
+      throw new GoogleMerchantSyncError('La réponse du catalogue ne respecte pas le format attendu.', 502)
+    }
+    return body as ListeOffresMarketplace
+  }
+
+  const premiere = await lirePage(1)
   if (premiere.indisponible) throw new GoogleMerchantSyncError('Le catalogue KatiMarket est indisponible.', 503)
   const pages = premiere.pagination.pages
   const total = premiere.pagination.total
@@ -139,7 +208,7 @@ async function lireToutesLesOffres(): Promise<OffreMarketplace[]> {
   for (let debut = 2; debut <= pages; debut += 4) {
     const lot = await Promise.all(
       Array.from({ length: Math.min(4, pages - debut + 1) }, (_, index) =>
-        lireOffresMarketplace({ page: debut + index, taille: TAILLE_PAGE }),
+        lirePage(debut + index),
       ),
     )
     if (lot.some((page) => page.indisponible)) {

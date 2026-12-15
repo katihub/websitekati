@@ -50,9 +50,14 @@ La synchronisation des offres publiques vers cette source se lance via
 `/api/google-merchant/sync`. Elle envoie les offres tarifées avec photo et achat
 direct, en français, en XAF et pour le Cameroun; les offres « devis uniquement »
 sont ignorées. Les offres retirées du catalogue sont supprimées de cette source
-uniquement si elles portent l'identifiant géré par KatiMarket. Une synchronisation
-quotidienne est planifiée dans `vercel.json`; configurez `CRON_SECRET` sur Vercel
-pour authentifier le cron. Pour une exécution manuelle, configurez
+uniquement si elles portent l'identifiant géré par KatiMarket. Configurez
+`GOOGLE_MERCHANT_CATALOG_API_URL` avec l'URL interne du backend sur le réseau
+Coolify (par exemple `http://backend:3001`, en utilisant le nom réseau et le
+port réels) afin que la synchronisation serveur ne passe pas par Cloudflare.
+`REVALIDATION_SECRET` doit correspondre au secret partagé avec le backend.
+Sur Coolify, configurez une tâche planifiée quotidienne qui appelle la route;
+`vercel.json` ne programme la synchronisation que pour les déploiements Vercel.
+Pour une exécution manuelle, configurez
 `GOOGLE_MERCHANT_SYNC_SECRET` (ou son chemin local) et envoyez-le dans
 `Authorization: Bearer …` ou `x-merchant-sync-secret`. Le JSON de compte de
 service et le secret restent privés côté serveur. Les mises à jour de la source
