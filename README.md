@@ -30,6 +30,22 @@ uniquement côté serveur. `OPENAI_PRODUCT_COPY_MODEL` permet de changer de mod�
 sans modifier le code. Ces deux variables doivent être configurées dans
 l'environnement d'hébergement, puis le site doit être redéployé.
 
+L'enregistrement développeur Merchant API est disponible une seule fois par
+projet Google Cloud via `POST /api/google-merchant/register`. Configurez les
+variables `GOOGLE_MERCHANT_*` et `GOOGLE_SERVICE_ACCOUNT_*` dans l'environnement
+serveur, ainsi qu'un `GOOGLE_MERCHANT_REGISTRATION_SECRET` aléatoire. Envoyez
+ce dernier dans l'en-tête `x-merchant-registration-secret` lors de l'appel.
+En local, configurez `GOOGLE_SERVICE_ACCOUNT_JSON_PATH` avec le chemin absolu du
+JSON et gardez ce fichier hors du dépôt et des dossiers synchronisés. Configurez
+aussi `GOOGLE_MERCHANT_REGISTRATION_SECRET_PATH` vers un fichier contenant un
+secret aléatoire conservé hors des dossiers synchronisés. Sur Vercel, utilisez
+les variables privées `GOOGLE_SERVICE_ACCOUNT_EMAIL`,
+`GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` et `GOOGLE_MERCHANT_REGISTRATION_SECRET`
+à la place. N'exposez jamais la clé privée ou le secret au navigateur. Le compte
+Merchant doit être un compte de production avec site vérifié, et l'identité
+utilisée pour l'appel doit disposer des droits ADMIN. L'adresse développeur doit
+être liée à un compte Google et ne peut pas être une adresse de compte de service.
+
 ## Développer
 
 Il faut Node.js 20.9 ou plus récent.
