@@ -1,12 +1,12 @@
-import { createSign, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+
+import { googleMerchantAccessToken } from '@/lib/google-merchant-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const REGISTER_URL = 'https://merchantapi.googleapis.com/accounts/v1/accounts'
-const MERCHANT_SCOPE = 'https://www.googleapis.com/auth/content'
 const REQUEST_TIMEOUT_MS = 15_000
 
 type JsonObject = Record<string, unknown>
@@ -19,23 +19,6 @@ function sameSecret(received: string, expected: string): boolean {
   const receivedBytes = Buffer.from(received)
   const expectedBytes = Buffer.from(expected)
   return receivedBytes.length === expectedBytes.length && timingSafeEqual(receivedBytes, expectedBytes)
-}
-
-function createAssertion(email: string, privateKey: string): string {
-  const now = Math.floor(Date.now() / 1000)
-  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url')
-  const claims = Buffer.from(JSON.stringify({
-    iss: email,
-    scope: MERCHANT_SCOPE,
-    aud: TOKEN_URL,
-    iat: now,
-    exp: now + 3600,
-  })).toString('base64url')
-  const unsigned = `${header}.${claims}`
-  const signer = createSign('RSA-SHA256')
-  signer.update(unsigned)
-  signer.end()
-  return `${unsigned}.${signer.sign(privateKey).toString('base64url')}`
 }
 
 async function responseJson(response: Response): Promise<unknown> {
@@ -76,59 +59,20 @@ export async function POST(request: Request) {
 
   const accountId = process.env.GOOGLE_MERCHANT_ACCOUNT_ID?.trim() ?? ''
   const developerEmail = process.env.GOOGLE_MERCHANT_DEVELOPER_EMAIL?.trim() ?? ''
-  let serviceAccountEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() ?? ''
-  let privateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.replace(/\\n/g, '\n').trim() ?? ''
   const serviceAccountPath = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_PATH?.trim() ?? ''
-  if (serviceAccountPath) {
-    try {
-      const account: unknown = JSON.parse(await readFile(serviceAccountPath, 'utf8'))
-      if (
-        !isJsonObject(account)
-        || account.type !== 'service_account'
-        || typeof account.client_email !== 'string'
-        || typeof account.private_key !== 'string'
-      ) {
-        throw new Error('invalid_service_account')
-      }
-      serviceAccountEmail = account.client_email
-      privateKey = account.private_key
-    } catch {
-      console.error('[google-merchant] fichier JSON du compte de service absent ou invalide')
-      return Response.json({ message: 'Fichier JSON du compte de service introuvable ou invalide.' }, { status: 503 })
-    }
-  }
-  if (!accountId || !/^\d+$/.test(accountId) || !developerEmail || !serviceAccountEmail || !privateKey) {
+  if (!accountId || !/^\d+$/.test(accountId) || !developerEmail || (!serviceAccountPath && (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY))) {
     console.error('[google-merchant] configuration Merchant API incomplète ou invalide')
     return Response.json({ message: 'Configuration Merchant API incomplète.' }, { status: 503 })
   }
 
   try {
-    const assertion = createAssertion(serviceAccountEmail, privateKey)
-    const tokenResponse = await fetch(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-        assertion,
-      }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    })
-    const tokenBody = await responseJson(tokenResponse)
-    if (!tokenResponse.ok || !isJsonObject(tokenBody) || typeof tokenBody.access_token !== 'string') {
-      console.error(`[google-merchant] échange OAuth refusé (${tokenResponse.status})`)
-      return Response.json(
-        { message: googleError(tokenBody, 'Google a refusé la demande de jeton OAuth.') },
-        { status: 502 },
-      )
-    }
-
+    const accessToken = await googleMerchantAccessToken()
     const registrationResponse = await fetch(
       `${REGISTER_URL}/${encodeURIComponent(accountId)}/developerRegistration:registerGcp`,
       {
         method: 'POST',
         headers: {
-          Authorization: `${['Bear', 'er'].join('')} ${tokenBody.access_token}`,
+          Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ developerEmail }),

@@ -46,6 +46,18 @@ Merchant doit être un compte de production avec site vérifié, et l'identité
 utilisée pour l'appel doit disposer des droits ADMIN. L'adresse développeur doit
 être liée à un compte Google et ne peut pas être une adresse de compte de service.
 
+La synchronisation des offres publiques vers cette source se lance via
+`/api/google-merchant/sync`. Elle envoie les offres tarifées avec photo et achat
+direct, en français, en XAF et pour le Cameroun; les offres « devis uniquement »
+sont ignorées. Les offres retirées du catalogue sont supprimées de cette source
+uniquement si elles portent l'identifiant géré par KatiMarket. Une synchronisation
+quotidienne est planifiée dans `vercel.json`; configurez `CRON_SECRET` sur Vercel
+pour authentifier le cron. Pour une exécution manuelle, configurez
+`GOOGLE_MERCHANT_SYNC_SECRET` (ou son chemin local) et envoyez-le dans
+`Authorization: Bearer …` ou `x-merchant-sync-secret`. Le JSON de compte de
+service et le secret restent privés côté serveur. Les mises à jour de la source
+peuvent prendre plusieurs minutes à apparaître dans les produits traités.
+
 ## Développer
 
 Il faut Node.js 20.9 ou plus récent.
