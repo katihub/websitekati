@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import type { FormEvent } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { ApercuPieces, PIECES_MAX_PAR_MESSAGE, TYPES_PIECES, taillePiece, verifierPieces, type VerificationPieces } from '@/components/marketplace/ApercuPieces'
@@ -88,6 +89,7 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
   const [fenetre, setFenetre] = useState<Fenetre>(null)
   const [factureEnCours, setFactureEnCours] = useState(false)
   const [confirmationEnCours, setConfirmationEnCours] = useState(false)
+  const [expeditionEnConfirmation, setExpeditionEnConfirmation] = useState<string | null>(null)
 
   const charger = useCallback(async (signal?: AbortSignal) => {
     setErreur('')
@@ -181,6 +183,36 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
       setErreur(cause instanceof ErreurApi ? cause.message : (en ? 'Receipt could not be confirmed.' : 'La réception n’a pas pu être confirmée.'))
     } finally {
       setConfirmationEnCours(false)
+    }
+  }
+
+  async function confirmerLivraison(event: FormEvent<HTMLFormElement>, expedition: Expedition) {
+    event.preventDefault()
+    if (expeditionEnConfirmation) return
+    const form = new FormData(event.currentTarget)
+    const code = String(form.get('code') ?? '').trim()
+    if (!/^\d{6}$/.test(code)) {
+      setErreur(en ? 'Enter the 6-digit code sent by email.' : 'Saisissez le code à 6 chiffres reçu par e-mail.')
+      return
+    }
+
+    setExpeditionEnConfirmation(expedition.id)
+    setErreur('')
+    try {
+      const base = jeton
+        ? `/marketplace/commandes/sans-compte/${encodeURIComponent(reference)}`
+        : `/marketplace/commandes/${encodeURIComponent(reference)}`
+      await api(`${base}/expeditions/${encodeURIComponent(expedition.id)}/confirmation-client`, {
+        methode: 'POST',
+        corps: { code },
+        ...(jeton ? { jetonSuivi: jeton } : {}),
+      })
+      setSucces(en ? `Delivery ${expedition.reference} confirmed.` : `Livraison ${expedition.reference} confirmée.`)
+      await charger()
+    } catch (cause) {
+      setErreur(cause instanceof ErreurApi ? cause.message : (en ? 'Delivery could not be confirmed.' : 'La livraison n’a pas pu être confirmée.'))
+    } finally {
+      setExpeditionEnConfirmation(null)
     }
   }
 
@@ -391,7 +423,24 @@ export function SuiviMarketplace({ reference, jetonUrl }: { reference: string; j
               </ul>
               <div className="grid gap-3">
                 {groupe.expeditions.map((expedition) => (
-                  <div key={expedition.id} className="rounded-control border border-rule p-4"><div className="flex justify-between gap-3"><strong>{expedition.reference}</strong><span className="text-micro font-semibold text-primary">{libelleSuivi(expedition.statut, en)}</span></div><p className="mt-1 text-micro text-ink-3">{expedition.ville} · {en ? 'To collect:' : 'À encaisser :'} {formatPrice(expedition.montantACollecterFcfa)}</p><ol className="mt-3 border-l border-rule pl-4">{expedition.evenements.slice(-4).reverse().map((evt) => <li key={evt.id} className="mb-2 text-micro"><b>{libelleSuivi(evt.type, en)}</b><span className="block text-ink-3">{date(evt.creeLe, en)}{evt.motif ? ` · ${evt.motif}` : ''}</span></li>)}</ol></div>
+                  <div key={expedition.id} className="rounded-control border border-rule p-4"><div className="flex justify-between gap-3"><strong>{expedition.reference}</strong><span className="text-micro font-semibold text-primary">{libelleSuivi(expedition.statut, en)}</span></div><p className="mt-1 text-micro text-ink-3">{expedition.ville} · {en ? 'To collect:' : 'À encaisser :'} {formatPrice(expedition.montantACollecterFcfa)}</p>
+                    {expedition.statut === 'en_livraison' && groupe.modeLivraison !== 'agence' && groupe.modeLivraison !== 'retrait' ? (
+                      expedition.montantACollecterFcfa > 0 ? (
+                        <p className="mt-3 rounded-control bg-space p-3 text-micro text-ink-2">{en ? 'The courier must record the amount due before you can confirm delivery here.' : 'Le livreur doit enregistrer le règlement du solde avant que vous puissiez confirmer la livraison ici.'}</p>
+                      ) : (
+                        <form onSubmit={(event) => void confirmerLivraison(event, expedition)} className="mt-3 flex flex-col gap-2 rounded-control bg-space p-3 sm:flex-row sm:items-end">
+                          <label className="flex-1 text-micro font-semibold">{en ? 'Email delivery code' : 'Code de livraison reçu par e-mail'}
+                            <input name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="one-time-code" aria-label={en ? '6-digit delivery code' : 'Code de livraison à 6 chiffres'} className="mt-1 w-full rounded-control border border-rule bg-surface p-2 text-small font-normal" />
+                            <span className="mt-1 block font-normal text-ink-3">{en ? 'If you have not received it or it has expired, ask the courier to resend it.' : 'Si vous ne l’avez pas reçu ou s’il a expiré, demandez au livreur de le renvoyer.'}</span>
+                          </label>
+                          <button type="submit" disabled={expeditionEnConfirmation !== null} className="min-h-11 rounded-control bg-secondary px-4 text-small font-bold text-on-surface disabled:opacity-60">
+                            {expeditionEnConfirmation === expedition.id ? (en ? 'Confirming…' : 'Confirmation…') : (en ? 'Confirm delivery' : 'Confirmer la livraison')}
+                          </button>
+                        </form>
+                      )
+                    ) : null}
+                    <ol className="mt-3 border-l border-rule pl-4">{expedition.evenements.slice(-4).reverse().map((evt) => <li key={evt.id} className="mb-2 text-micro"><b>{libelleSuivi(evt.type, en)}</b><span className="block text-ink-3">{date(evt.creeLe, en)}{evt.motif ? ` · ${evt.motif}` : ''}</span></li>)}</ol>
+                  </div>
                 ))}
               </div>
             </div>
