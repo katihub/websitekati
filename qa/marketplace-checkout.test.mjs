@@ -26,20 +26,24 @@ assert.equal(estimatedDeposit(0), 0)
 assert.equal(avanceGlobaleFcfa(1000, 2075), 3075)
 assert.equal(acompteProduitsDepuisAvanceGlobale(3075, 2075), 1000)
 const tarifsAgence = [
-  { villeDepartId: 'douala', villeArriveeId: 'kribi', villeDepart: 'Douala', villeArrivee: 'Kribi', tauxBps: 500 },
-  { villeDepartId: 'maroua', villeArriveeId: 'kribi', villeDepart: 'Maroua', villeArrivee: 'Kribi', tauxBps: 1000 },
+  { villeDepartId: 'douala', villeArriveeId: 'kribi', villeDepart: 'Douala', villeArrivee: 'Kribi', tauxBps: 500, minimumFcfa: 0 },
+  { villeDepartId: 'maroua', villeArriveeId: 'kribi', villeDepart: 'Maroua', villeArrivee: 'Kribi', tauxBps: 1000, minimumFcfa: 0 },
 ]
 assert.deepEqual(fraisAgencePourTrajet(tarifsAgence, 'Douala', 'Kribi', 100000), {
   fraisFcfa: 5000,
   villeDepartId: 'douala',
   villeArriveeId: 'kribi',
   tauxBps: 500,
+  minimumFcfa: 0,
 })
 assert.deepEqual(fraisAgencePourTrajet(tarifsAgence, 'Maroua', 'Kribi', 50000), {
   fraisFcfa: 5000,
   villeDepartId: 'maroua',
   villeArriveeId: 'kribi',
   tauxBps: 1000,
+  minimumFcfa: 0,
 })
+assert.equal(fraisAgencePourTrajet([{ ...tarifsAgence[0], minimumFcfa: 8000 }], 'Douala', 'Kribi', 100000).fraisFcfa, 8000)
+assert.equal(fraisAgencePourTrajet([{ ...tarifsAgence[0], minimumFcfa: 8000 }], 'Douala', 'Kribi', 200000).fraisFcfa, 10000)
 assert.equal(fraisAgencePourTrajet(tarifsAgence, 'Douala', 'Garoua', 100000), null)
 console.log('Marketplace checkout: prix réels, stock, boutique, modes communs, villes et acompte OK')

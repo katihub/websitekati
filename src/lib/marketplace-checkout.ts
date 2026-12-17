@@ -24,12 +24,14 @@ export interface TarifAgenceTrajet {
   villeDepart: string
   villeArrivee: string
   tauxBps: number
+  minimumFcfa: number
 }
 export interface FraisAgenceTrajet {
   fraisFcfa: number
   villeDepartId: string
   villeArriveeId: string
   tauxBps: number
+  minimumFcfa: number
 }
 export interface MarketplaceOrder {
   reference: string; statut: string; totalFermeTtc: number; fraisLivraison: number
@@ -104,9 +106,10 @@ export function fraisAgencePourTrajet(
     candidate.villeDepart.toLocaleLowerCase('fr') === depart
     && candidate.villeArrivee.toLocaleLowerCase('fr') === arrivee)
   return tarif ? {
-    fraisFcfa: Math.ceil((totalProduitsFcfa * tarif.tauxBps) / 10_000),
+    fraisFcfa: Math.max(Math.ceil((totalProduitsFcfa * tarif.tauxBps) / 10_000), tarif.minimumFcfa),
     villeDepartId: tarif.villeDepartId,
     villeArriveeId: tarif.villeArriveeId,
     tauxBps: tarif.tauxBps,
+    minimumFcfa: tarif.minimumFcfa,
   } : null
 }
