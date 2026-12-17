@@ -1510,6 +1510,17 @@ h6 {
   }
 }
 
+/* Global chrome is hidden while isolated marketplace views are active. */
+body:has([data-seller-workspace]) [data-marketplace-topbar],
+body:has([data-seller-workspace]) [data-marketplace-search],
+body:has([data-seller-workspace]) [data-marketplace-actions],
+body:has([data-seller-workspace]) [data-marketplace-nav],
+body:has([data-seller-workspace]) [data-marketplace-footer],
+body:has(.marketplacePreview) > .on-secondary,
+body:has(.marketplacePreview) [data-assistant-launcher] {
+  display: none !important;
+}
+
 /* ============================================================================
    LE CADRE DES BANNIERES
 

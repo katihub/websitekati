@@ -74,12 +74,6 @@
 @media(max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}.sidebar{background:#071d4c;padding:10px 13px}.shopSwitcher{margin:0;padding:4px 3px 9px;border:0}.shopSwitcher select{max-width:65%;color:#fff}.sidebar nav{gap:3px}.sidebar nav button{color:#d7e2f4;border:0;border-radius:7px;padding:9px 11px;min-height:40px}.sidebar nav .activeNav{border:0}.sidebar nav button svg{width:16px;height:16px}.content{padding:20px 17px 45px}.dashboardColumns{grid-template-columns:1fr}.dashboardRail{grid-template-columns:1fr 1fr}.supportPanel{grid-column:1/-1}}
 @media(max-width:620px){.pageHead{align-items:flex-start;gap:10px}.pageHead h1{font-size:23px}.headTools{justify-content:space-between;width:100%}.viewShop{padding:9px 11px}.dashboardIntro{margin-top:8px}.dashboardIntro span{font-size:10px}.metricStrip{gap:8px}.metricStrip button{min-height:99px;padding:11px;gap:8px}.metricIcon{width:34px;height:34px}.metricIcon svg{width:18px;height:18px}.metricCopy strong{font-size:22px}.metricCopy small{font-size:10px}.metricCopy em{font-size:10px}.dashboardRail{grid-template-columns:1fr}.quickPanel{padding:16px}.quickActions{width:100%;flex-wrap:wrap}.quickActions button{flex:1;justify-content:center}.activationNotice{flex-wrap:wrap}.activationNotice button{width:100%}}
 
-/* The authenticated cockpit uses the brand masthead, not the customer shopping chrome. */
-:global(body:has([data-seller-workspace]) [data-marketplace-topbar]),
-:global(body:has([data-seller-workspace]) [data-marketplace-search]),
-:global(body:has([data-seller-workspace]) [data-marketplace-actions]),
-:global(body:has([data-seller-workspace]) [data-marketplace-nav]),
-:global(body:has([data-seller-workspace]) [data-marketplace-footer]){display:none}
 .workspace{min-height:calc(100vh - 82px)}
 @media(max-width:620px){
   .orderTable{min-width:0}.orderTable thead{display:none}.orderTable tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;padding:14px 16px;border-bottom:1px solid #edf1f6}.orderTable tbody tr:last-child{border-bottom:0}
