@@ -12,6 +12,12 @@ import { ShopIcon } from "../ShopIcon";
 import { CheckoutHeading, TrustStrip, money } from "./CheckoutUi";
 import styles from "./checkout.module.css";
 
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+
 /** `jetonUrl` : le lien d'une commande sans compte ; il ouvre la commande a la place de la session. */
 export function MarketplacePayment({
   reference,
@@ -129,6 +135,14 @@ export function MarketplacePayment({
   }, [doitRafraichir, transaction, path, jeton]);
   const paiementLivraison = order?.modePaiementMarketplace === "livraison";
   const paid = Boolean(order && (paiementLivraison || order.acompteRecu >= order.acompteDu));
+  const conversionReference = order?.reference;
+  useEffect(() => {
+    if (!paid || !conversionReference) return;
+    window.gtag?.("event", "conversion", {
+      send_to: "AW-18638337257/gBW3CNTry84dEOnpubdF",
+      transaction_id: conversionReference,
+    });
+  }, [paid, conversionReference]);
   const complet = order?.modePaiementMarketplace === "complet";
   // Une commande dont les KATI couvrent l'acompte est confirmee sans paiement en ligne.
   const parKati = Boolean(

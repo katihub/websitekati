@@ -65,7 +65,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', 'G-VRKCEPMT7C');`}
+gtag('config', 'G-VRKCEPMT7C');
+gtag('config', 'AW-18638337257');`}
         </Script>
       </head>
       {/* `data-habillage` dit si le menu des rayons a pu etre lu. Le travailleur
