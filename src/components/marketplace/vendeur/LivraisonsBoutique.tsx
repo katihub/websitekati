@@ -85,7 +85,7 @@ export function LivraisonsBoutique({ shopId }: { shopId: string }) {
   const [erreur, setErreur] = useState('')
   const [succes, setSucces] = useState('')
   const [enCours, setEnCours] = useState<string | null>(null)
-  const [toutes, setToutes] = useState(false)
+  const [toutes, setToutes] = useState(true)
   const [choixAgent, setChoixAgent] = useState<Record<string, string>>({})
   const [fenetre, setFenetre] = useState<Fenetre>(null)
 

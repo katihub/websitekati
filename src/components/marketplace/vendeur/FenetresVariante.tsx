@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useState } from 'react'
 
 import { api } from '@/lib/api'
+import { MAX_QUANTITE_MAXIMALE } from '@/lib/variantes-produit'
 import { ChampTexte, FenetreAction } from '@/components/ui/FenetreAction'
 
 /**
@@ -30,6 +31,7 @@ export type RevisionVariante = {
   villesLivraison: string[]
   delaiMaxJours: number
   quantiteMinimale?: number
+  quantiteMaximale?: number | null
   libelleVariante: string | null
   attributsVariante: Record<string, string> | null
 }
@@ -41,6 +43,7 @@ export type OffreVariante = {
   libelleVariante: string | null
   attributsVariante: Record<string, string> | null
   quantiteMinimale?: number
+  quantiteMaximale?: number | null
   imageIdsVariante?: string[]
   /** `attributsVariante` : ceux que la categorie du produit propose (« Capacite », « Couleur »). */
   produit: { id: string; nom: string; attributsVariante?: string[]; images?: Array<{ id: string; url: string; texteAlternatif: string | null }> }
@@ -122,6 +125,8 @@ function FenetreNouvelleVarianteContenu({ boutiqueId, origine, onFermer, onCreee
     const prixFcfa = entier(donnees, 'prix')!
     const quantiteInitiale = entier(donnees, 'quantite', false)
     const prixReferenceFcfa = entier(donnees, 'prix-reference', false)
+    const quantiteMaximale = entier(donnees, 'maximum', false)
+    if (quantiteMaximale !== undefined && (quantiteMaximale < 1 || quantiteMaximale > MAX_QUANTITE_MAXIMALE)) throw new Error(`Le maximum commandable doit être compris entre 1 et ${MAX_QUANTITE_MAXIMALE.toLocaleString('fr-FR')}.`)
     if (prixReferenceFcfa !== undefined && prixReferenceFcfa <= prixFcfa) throw new Error('Le prix barré doit être supérieur au prix de vente.')
     await api(`/marketplace/boutiques/${boutiqueId}/offres/${origine.id}/variantes`, {
       methode: 'POST',
@@ -131,6 +136,7 @@ function FenetreNouvelleVarianteContenu({ boutiqueId, origine, onFermer, onCreee
         // Vide : KatiMarket compose la reference (prefixe boutique, nom du produit, numerotation).
         ...(String(donnees.get('reference') ?? '').trim() ? { referenceVendeur: String(donnees.get('reference')).trim() } : {}),
         prixFcfa,
+        quantiteMaximale: quantiteMaximale ?? null,
         ...(quantiteInitiale === undefined ? {} : { quantiteInitiale }),
         prixReferenceFcfa,
         ...(imageIds.length ? { imageIds, imagePrincipaleId: imagePrincipaleId ?? imageIds[0] } : {}),
@@ -165,7 +171,9 @@ function FenetreNouvelleVarianteContenu({ boutiqueId, origine, onFermer, onCreee
         <ChampTexte nom="prix" libelle="Prix FCFA" required inputMode="numeric" pattern="[0-9]+" />
         <ChampTexte nom="prix-reference" libelle="Prix barré" inputMode="numeric" pattern="[0-9]*" />
       </div>
+      <p className="text-micro text-ink-3">Pour apparaître dans Promotions et Soldes, indiquez un prix barré supérieur au prix de vente. La remise apparaîtra après validation de la variante.</p>
       <ChampTexte nom="quantite" libelle="Quantité initiale (facultatif)" aide="Si elle reste vide, le statut du stock décide de la disponibilité." inputMode="numeric" pattern="[0-9]*" />
+      <ChampTexte nom="maximum" libelle="Maximum commandable (facultatif)" aide="Laissez vide pour ne pas fixer de plafond." inputMode="numeric" pattern="[0-9]*" defaultValue={String(origine?.revisions[0]?.quantiteMaximale ?? origine?.quantiteMaximale ?? '')} />
       {origine?.produit.images?.length ? <fieldset className="grid gap-2">
         <legend className="text-small font-semibold">Images de la variante <span className="font-normal text-ink-3">(facultatif)</span></legend>
         <p className="text-micro text-ink-3">Sélectionnez les photos correspondantes, puis choisissez celle qui deviendra principale.</p>
@@ -198,18 +206,24 @@ export function FenetrePrixVariante({ boutiqueId, offre, onFermer, onSoumis }: {
     const prixFcfa = entier(donnees, 'prix')!
     const prixReferenceFcfa = entier(donnees, 'prix-reference', false)
     if (prixReferenceFcfa !== undefined && prixReferenceFcfa <= prixFcfa) throw new Error('Le prix barré doit être supérieur au prix de vente.')
-    // Le prix et le prix barre sont publies tout de suite (6 novembre 2026).
-    await api(`/marketplace/boutiques/${boutiqueId}/offres/${offre.id}/prix`, { methode: 'POST', corps: { prixFcfa, prixReferenceFcfa: prixReferenceFcfa ?? null } })
     // Seul un nouveau minimum passe encore en validation : la revision reprend le reste de la derniere version.
     const minimumActuel = base.quantiteMinimale || offre.quantiteMinimale || 1
     const minimum = entier(donnees, 'minimum', false) || minimumActuel
-    if (minimum !== minimumActuel) await api(`/marketplace/boutiques/${boutiqueId}/offres/${offre.id}/revisions`, {
+    const maximumActuel = base.quantiteMaximale ?? offre.quantiteMaximale ?? null
+    const maximumSaisi = entier(donnees, 'maximum', false)
+    const maximum = maximumSaisi ?? null
+    if (maximumSaisi !== undefined && (maximumSaisi < 1 || maximumSaisi > MAX_QUANTITE_MAXIMALE)) throw new Error(`Le maximum commandable doit être compris entre 1 et ${MAX_QUANTITE_MAXIMALE.toLocaleString('fr-FR')}.`)
+    if (maximum !== null && maximum < minimum) throw new Error('Le maximum commandable doit être supérieur ou égal au minimum.')
+    // Le prix et le prix barre sont publies tout de suite (6 novembre 2026).
+    await api(`/marketplace/boutiques/${boutiqueId}/offres/${offre.id}/prix`, { methode: 'POST', corps: { prixFcfa, prixReferenceFcfa: prixReferenceFcfa ?? null } })
+    if (minimum !== minimumActuel || maximum !== maximumActuel) await api(`/marketplace/boutiques/${boutiqueId}/offres/${offre.id}/revisions`, {
       methode: 'POST',
       corps: {
         titre: base.titre,
         description: base.description ?? undefined,
         prixFcfa,
         prixReferenceFcfa,
+        quantiteMaximale: maximum,
         etat: base.etat,
         garantieMois: base.garantieMois,
         modesLivraison: base.modesLivraison,
@@ -227,8 +241,8 @@ export function FenetrePrixVariante({ boutiqueId, offre, onFermer, onSoumis }: {
   return (
     <FenetreAction
       ouverte={Boolean(offre)}
-      titre="Prix et minimum de commande"
-      description={offre ? <>{offre.produit.nom}{offre.libelleVariante ? <> — <strong>{offre.libelleVariante}</strong></> : null}. Le prix et le prix barré sont publiés tout de suite. Un nouveau minimum s’applique après validation par KatiMarket.</> : null}
+      titre="Prix et limites de commande"
+      description={offre ? <>{offre.produit.nom}{offre.libelleVariante ? <> — <strong>{offre.libelleVariante}</strong></> : null}. Le prix et le prix barré sont publiés tout de suite. Les limites de commande s’appliquent après validation par KatiMarket.</> : null}
       libelleValider="Enregistrer"
       onValider={valider}
       onFermer={onFermer}
@@ -237,7 +251,9 @@ export function FenetrePrixVariante({ boutiqueId, offre, onFermer, onSoumis }: {
         <ChampTexte nom="prix" libelle="Prix FCFA" required inputMode="numeric" pattern="[0-9]+" defaultValue={String(base?.prixFcfa ?? offre?.prixFcfa ?? '')} />
         <ChampTexte nom="prix-reference" libelle="Prix barré" inputMode="numeric" pattern="[0-9]*" defaultValue={base?.prixReferenceFcfa ? String(base.prixReferenceFcfa) : ''} />
       </div>
+      <p className="text-micro text-ink-3">Pour apparaître dans Promotions et Soldes, indiquez un prix barré supérieur au prix de vente. Le prix est publié immédiatement si l’offre est déjà publiée et disponible.</p>
       <ChampTexte nom="minimum" libelle="Minimum de commande" aide="La plus petite quantité qu’un client peut commander ou demander en devis." required inputMode="numeric" pattern="[1-9][0-9]{0,3}" defaultValue={String(base?.quantiteMinimale ?? offre?.quantiteMinimale ?? 1)} />
+      <ChampTexte nom="maximum" libelle="Maximum commandable (facultatif)" aide="Laissez vide pour ne pas fixer de plafond." inputMode="numeric" pattern="[0-9]*" defaultValue={String(base?.quantiteMaximale ?? offre?.quantiteMaximale ?? '')} />
     </FenetreAction>
   )
 }

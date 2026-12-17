@@ -66,13 +66,13 @@ export function PrixEtVariantes({ lignes, onChange, onAjouterPhotos, axes = [], 
   const afficherConfiguration = plusieurs || axes.length > 0
   const problemes = problemesVariantes(lignes, suiviStock, axes)
   const entamee = (ligne: LigneVariante) => Boolean(ligne.prix.trim() || ligne.reference.trim() || ligne.libelle.trim() || Object.values(ligne.attributs).some(Boolean))
-  const nombreColonnes = (afficherConfiguration ? 1 : 0) + (suiviStock ? 9 : 8)
+  const nombreColonnes = (afficherConfiguration ? 1 : 0) + (suiviStock ? 10 : 9)
   return <div className={styles.variantes}>
     {axes.length ? <GenerateurVariantes key={axes.join('|')} axes={axes} lignes={lignes} maximum={maximum} disabled={disabled} onGenerer={onChange} /> : null}
     <div className={styles.scroll}>
       <table className={styles.table}>
         <thead><tr>
-          {afficherConfiguration ? <th>{axes.length ? 'Configuration' : 'Variante'} {plusieurs ? <b>*</b> : <small>(recommandé)</small>}</th> : null}<th>Référence <small>(automatique si vide)</small></th><th>Prix FCFA <b>*</b></th><th>Prix barré</th><th>Minimum commandable</th>{suiviStock ? <th>Quantité initiale <small>(facultatif)</small></th> : null}<th>Statut du stock</th><th>Mode de commande</th><th>Images de la variante</th><th><span className={styles.sr}>Retirer</span></th>
+          {afficherConfiguration ? <th>{axes.length ? 'Configuration' : 'Variante'} {plusieurs ? <b>*</b> : <small>(recommandé)</small>}</th> : null}<th>Référence <small>(automatique si vide)</small></th><th>Prix FCFA <b>*</b></th><th>Prix barré</th><th>Minimum commandable</th><th>Maximum commandable <small>(facultatif)</small></th>{suiviStock ? <th>Quantité initiale <small>(facultatif)</small></th> : null}<th>Statut du stock</th><th>Mode de commande</th><th>Images de la variante</th><th><span className={styles.sr}>Retirer</span></th>
         </tr></thead>
         <tbody>{lignes.map((ligne, rang) => {
           const probleme = afficherErreurs || entamee(ligne) ? problemes[rang] : null
@@ -86,6 +86,7 @@ export function PrixEtVariantes({ lignes, onChange, onAjouterPhotos, axes = [], 
               <td><input aria-label={`Prix de la variante ${rang + 1}`} aria-invalid={fautif('prix')} aria-describedby={decrit('prix')} value={ligne.prix} inputMode="numeric" disabled={disabled} placeholder="149000" onChange={(e) => changer(rang, 'prix', e.target.value)} /></td>
               <td><input aria-label={`Prix barré de la variante ${rang + 1}`} aria-invalid={fautif('prixBarre')} aria-describedby={decrit('prixBarre')} value={ligne.prixBarre} inputMode="numeric" disabled={disabled} placeholder="Facultatif" onChange={(e) => changer(rang, 'prixBarre', e.target.value)} /></td>
               <td><input aria-label={`Minimum commandable de la variante ${rang + 1}`} aria-invalid={fautif('minimum')} aria-describedby={decrit('minimum')} value={ligne.minimum} inputMode="numeric" disabled={disabled} onChange={(e) => changer(rang, 'minimum', e.target.value)} /></td>
+              <td><input aria-label={`Maximum commandable de la variante ${rang + 1}`} aria-invalid={fautif('maximum')} aria-describedby={decrit('maximum')} value={ligne.maximum} inputMode="numeric" disabled={disabled} placeholder="Aucun" onChange={(e) => changer(rang, 'maximum', e.target.value)} /></td>
               {suiviStock ? <td><input aria-label={`Quantité initiale de la variante ${rang + 1}`} aria-invalid={fautif('quantite')} aria-describedby={decrit('quantite')} value={ligne.quantite} inputMode="numeric" disabled={disabled} placeholder="Facultatif" onChange={(e) => changer(rang, 'quantite', e.target.value)} /></td> : null}
               <td><select aria-label={`Statut du stock de la variante ${rang + 1}`} value={ligne.statut} disabled={disabled} onChange={(e) => changer(rang, 'statut', e.target.value)}>{STATUTS_STOCK.map((statut) => <option key={statut} value={statut}>{libelleStatutStock(statut)}</option>)}</select></td>
               <td><select aria-label={`Mode de commande de la variante ${rang + 1}`} value={ligne.devisUniquement ? 'devis' : 'direct'} disabled={disabled} onChange={(e) => changer(rang, 'devisUniquement', e.target.value === 'devis')}><option value="direct">Achat direct</option><option value="devis">Uniquement sur devis</option></select></td>

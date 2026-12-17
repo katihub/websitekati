@@ -118,6 +118,13 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
     const fee = fraisBoutique(tarifs, quartierId, mode, groupTotal(group))
     return { fee, raison: fee === null ? `non proposée dans ${adresse.quartier || 'ce quartier'}` : '' }
   }
+  function agencyDescription(group: DeliveryGroup) {
+    if (!tarifsAgence || !group.ville || !villeLocalite) return feeFor(group, 'agence').raison
+    const trajet = fraisAgencePourTrajet(tarifsAgence, group.ville, ville, groupTotal(group))
+    if (!trajet) return feeFor(group, 'agence').raison
+    const minimum = trajet.minimumFcfa > 0 ? ` (minimum ${money(trajet.minimumFcfa)})` : ''
+    return `${group.ville} → ${ville} · ${trajet.tauxBps / 100} %${minimum} · paiement complet à la commande.`
+  }
   // Le mode retenu : celui choisi s'il est proposable, sinon le premier qui l'est.
   function deliveryMode(group: DeliveryGroup) {
     const offerts = group.modes.filter(mode => feeFor(group, mode).fee !== null)
@@ -132,10 +139,13 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
 
   // Les choix de reglement : l'assurance est decochee par defaut, le client la coche s'il la veut ; l'agence impose le paiement complet.
   const [choix, setChoix] = useState<ChoixReglement>({ mode: 'acompte', acompteProduitsFcfa: null, assurance: false, installations: [], katiUtilises: 0 })
-  const modePaiement = enAgence ? 'complet' : choix.mode
   const minimumAcompte = estimatedDeposit(total)
   const acompteProduitsFcfa = choix.acompteProduitsFcfa ?? minimumAcompte
   const options = useOptionsServices(lines.flatMap(line => line.offerId ? [line.offerId] : []))
+  const choixActif = options && !options.paiementApresCommandeActif && choix.mode === 'livraison'
+    ? { ...choix, mode: 'acompte' as const }
+    : choix
+  const modePaiement = enAgence ? 'complet' : choixActif.mode
   const disponibleKati = useDisponibleKati(Boolean(session))
   const politiqueKati = usePolitiqueKati()
   const installationsRetenues = (options?.installations ?? []).filter(installation => choix.installations.includes(installation.categorieId))
@@ -295,9 +305,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
             const { fee, raison } = feeFor(group, mode)
             return <label key={mode} data-unavailable={fee === null}><input type="radio" name={`delivery-${group.id}`} disabled={fee === null || pending} checked={deliveryMode(group) === mode} onChange={() => setModes({ ...modes, [group.id]: mode })}/><span>{LIBELLE_MODE[mode]} · <b data-testid={`frais-${group.id}-${mode}`}>{fee === null ? raison : fee ? money(fee) : mode === 'retrait' ? 'gratuit' : 'offerte'}</b>
               <small>{mode === 'agence'
-                ? group.ville && villeLocalite && fraisAgencePourTrajet(tarifsAgence ?? [], group.ville, ville, groupTotal(group))
-                  ? `${group.ville} → ${ville} · ${fraisAgencePourTrajet(tarifsAgence ?? [], group.ville, ville, groupTotal(group))!.tauxBps / 100} % · paiement complet à la commande.`
-                  : raison
+                ? agencyDescription(group)
                 : mode === 'retrait' && group.adresseRetrait ? `À retirer : ${group.adresseRetrait}${group.ville ? `, ${group.ville}` : ''}.` : livraisonADomicile(mode) ? `Livraison sous ${Math.max(...group.lines.map(item => delaiLivraisonMarketplace(item.offer?.delaiMaxJours)))} jours maximum.` : DESCRIPTION_MODE[mode]}</small></span></label>
           }) : <p className={styles.warning}>Aucun mode commun pour ces articles.</p>}
           {group.modes.includes('agence') ? <div className={styles.fields}>
@@ -314,7 +322,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
         </div>) : null}
       </section>
 
-      <ReglementCommande produitsFcfa={total} options={options} disponibleKati={session ? disponibleKati : null} choix={choix} onChange={setChoix} completImpose={enAgence}/>
+      <ReglementCommande produitsFcfa={total} options={options} disponibleKati={session ? disponibleKati : null} choix={choixActif} onChange={setChoix} completImpose={enAgence}/>
       <section className={styles.panel}>
         <div className={styles.depositExplanation} data-testid="a-payer-maintenant"><b>{money(reglement.aPayerMaintenantFcfa)}</b><span>{modePaiement === 'livraison' ? 'Aucune avance : la commande est confirmée maintenant et son montant est réglé à la remise.' : reglement.aPayerMaintenantFcfa === 0 ? 'Rien à payer maintenant : vos KATI couvrent l’acompte. La commande sera confirmée dès son enregistrement.' : `À régler par Orange Money ou MTN Mobile Money, juste après l’enregistrement de la commande${modePaiement === 'acompte' ? ` : votre acompte de ${money(reglement.produitsPayesAvanceFcfa)} sur les produits` : ''}${reglement.assuranceFcfa + reglement.installationFcfa ? ' et les services' : ''}${reglement.remiseKatiFcfa ? `, moins ${money(reglement.remiseKatiFcfa)} payés en KATI` : ''}.`}</span></div>
         <p data-testid="a-payer-livraison">{reglement.aPayerLivraisonFcfa ? `À la livraison : ${money(reglement.aPayerLivraisonFcfa)}${modePaiement !== 'complet' && fees ? `, dont ${money(fees)} de frais de livraison` : ''}.` : 'Rien à régler au livreur.'}</p>

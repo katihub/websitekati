@@ -37,7 +37,7 @@ export function offreDuPrix(
     ...(quantiteInitiale === undefined ? {} : { quantiteInitiale }),
     etat: 'neuf',
     garantieMois: produit.garantieMinimaleMois ?? 0,
-    modesLivraison: livraison.modesLivraison.slice(0, 2),
+    modesLivraison: livraison.modesLivraison,
     villesLivraison: livraison.villesLivraison.slice(0, 10),
     delaiMaxJours: 2,
     quantiteMinimale: 1,

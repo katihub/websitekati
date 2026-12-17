@@ -11,6 +11,7 @@ export interface LiveOffer {
   villesLivraison: string[]
   delaiMaxJours: number | null
   quantiteMinimale?: number
+  quantiteMaximale?: number | null
   /** `adresseRetrait` : ou le client retire sa commande, si la boutique propose le retrait. */
   boutique: { id: string; nom: string; slug: string; ville?: string | null; adresseRetrait?: string | null }
 }
@@ -23,12 +24,14 @@ export interface TarifAgenceTrajet {
   villeDepart: string
   villeArrivee: string
   tauxBps: number
+  minimumFcfa: number
 }
 export interface FraisAgenceTrajet {
   fraisFcfa: number
   villeDepartId: string
   villeArriveeId: string
   tauxBps: number
+  minimumFcfa: number
 }
 export interface MarketplaceOrder {
   reference: string; statut: string; totalFermeTtc: number; fraisLivraison: number
@@ -44,6 +47,7 @@ export function checkLines(lines: readonly CartLine[], products: LiveProduct[]):
       : !offer || offer.prixFcfa === null ? 'Cette offre n’est plus disponible.'
       : offer.boutique.id !== line.boutiqueId ? 'La boutique de cette offre a changé. Retirez puis ajoutez cet article.'
       : line.qty < (offer.quantiteMinimale ?? 1) ? `Minimum de commande : ${offer.quantiteMinimale} unités. Ajustez la quantité.`
+      : offer.quantiteMaximale != null && line.qty > offer.quantiteMaximale ? `Maximum de commande : ${offer.quantiteMaximale} unités. Ajustez la quantité.`
       : offer.disponible < line.qty ? `Stock disponible : ${offer.disponible} unité(s). Ajustez la quantité.`
       : null
     return { line, offer, issue, categorieId: bySlug.get(line.slug)?.categorieId ?? null }
@@ -102,9 +106,10 @@ export function fraisAgencePourTrajet(
     candidate.villeDepart.toLocaleLowerCase('fr') === depart
     && candidate.villeArrivee.toLocaleLowerCase('fr') === arrivee)
   return tarif ? {
-    fraisFcfa: Math.ceil((totalProduitsFcfa * tarif.tauxBps) / 10_000),
+    fraisFcfa: Math.max(Math.ceil((totalProduitsFcfa * tarif.tauxBps) / 10_000), tarif.minimumFcfa),
     villeDepartId: tarif.villeDepartId,
     villeArriveeId: tarif.villeArriveeId,
     tauxBps: tarif.tauxBps,
+    minimumFcfa: tarif.minimumFcfa,
   } : null
 }

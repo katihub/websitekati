@@ -11,14 +11,14 @@ test('a live product without a published or pending price is flagged', () => {
   assert.equal(produitSansPrix({ statut: 'suspendu' }, []), false)
 })
 
-test('the offer of an added price takes the shop delivery and the category warranty', () => {
+test('the offer of an added price keeps every shop delivery mode and the category warranty', () => {
   const offre = offreDuPrix({ id: 'p1', nom: 'Cintres à linges', slug: 'cintres-a-linges', garantieMinimaleMois: 3 }, 2500, 12, {
-    modesLivraison: ['katihub', 'vendeur', 'retrait'],
+    modesLivraison: ['katihub', 'vendeur', 'retrait', 'agence'],
     villesLivraison: ['Douala'],
   })
   assert.deepEqual(offre, {
     produitId: 'p1', referenceVendeur: 'cintres-a-linges', titre: 'Cintres à linges', prixFcfa: 2500, quantiteInitiale: 12, etat: 'neuf',
-    garantieMois: 3, modesLivraison: ['katihub', 'vendeur'], villesLivraison: ['Douala'], delaiMaxJours: 2, quantiteMinimale: 1,
+    garantieMois: 3, modesLivraison: ['katihub', 'vendeur', 'retrait', 'agence'], villesLivraison: ['Douala'], delaiMaxJours: 2, quantiteMinimale: 1,
   })
 })
 

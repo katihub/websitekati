@@ -8,6 +8,7 @@ import type { MarketplaceOrder } from "@/lib/marketplace-checkout";
 import { LIBELLE_MODE } from "@/lib/modes-livraison";
 import { useJetonSuivi } from "@/lib/suivi";
 import { usePaymentOperators } from "@/lib/payment-operators";
+import { useVerificationPaiement } from "@/lib/verification-paiement";
 import { ShopIcon } from "../ShopIcon";
 import { CheckoutHeading, TrustStrip, money } from "./CheckoutUi";
 import styles from "./checkout.module.css";
@@ -40,6 +41,7 @@ export function MarketplacePayment({
   const [transaction, setTransaction] = useState<{
     id: string;
     since: number;
+    instruction: string;
   } | null>(null);
   const [retry, setRetry] = useState(0);
   const lock = useRef(false);
@@ -81,6 +83,7 @@ export function MarketplacePayment({
       && order.acompteRecu < order.acompteDu
       && !["annulee", "refusee", "close", "annulation_demandee"].includes(order.statut),
   );
+  const INTERVALLE_VERIFICATION_MS = 8000;
   useEffect(() => {
     if (!doitRafraichir) return;
     const abort = new AbortController();
@@ -90,6 +93,7 @@ export function MarketplacePayment({
       if (verificationEnCours || abort.signal.aborted) return;
       verificationEnCours = true;
       try {
+        if (abort.signal.aborted) return;
         const value = await api<MarketplaceOrder>(path, {
           signal: abort.signal,
           ...(jeton ? { jetonSuivi: jeton } : {}),
@@ -115,7 +119,7 @@ export function MarketplacePayment({
         );
         return;
       }
-      timeout = setTimeout(poll, transaction ? 4000 : 10000);
+      timeout = setTimeout(poll, transaction ? INTERVALLE_VERIFICATION_MS : 10000);
     }
     const verifierAuRetour = () => {
       if (document.visibilityState === "visible") {
@@ -123,7 +127,7 @@ export function MarketplacePayment({
         void poll();
       }
     };
-    timeout = setTimeout(poll, transaction ? 4000 : 10000);
+    timeout = setTimeout(poll, transaction ? INTERVALLE_VERIFICATION_MS : 10000);
     window.addEventListener("focus", verifierAuRetour);
     document.addEventListener("visibilitychange", verifierAuRetour);
     return () => {
@@ -132,7 +136,7 @@ export function MarketplacePayment({
       window.removeEventListener("focus", verifierAuRetour);
       document.removeEventListener("visibilitychange", verifierAuRetour);
     };
-  }, [doitRafraichir, transaction, path, jeton]);
+  }, [doitRafraichir, transaction, path, reference, jeton]);
   const paiementLivraison = order?.modePaiementMarketplace === "livraison";
   const paid = Boolean(order && (paiementLivraison || order.acompteRecu >= order.acompteDu));
   const conversionReference = order?.reference;
@@ -154,6 +158,23 @@ export function MarketplacePayment({
         order.statut,
       ),
   );
+  // Le webhook reste le canal principal ; ce polling de secours demande au
+  // backend de relire KratosPay quand la notification n'est pas arrivée.
+  useVerificationPaiement({
+    actif: Boolean(transaction) && !paid && !closed,
+    chemin: transaction
+      ? jeton
+        ? `/paiements/sans-compte/commandes/${encodeURIComponent(reference)}/verification`
+        : `/paiements/commandes/${encodeURIComponent(reference)}/verification`
+      : null,
+    jetonSuivi: jeton,
+    onPaye: () => setRetry((value) => value + 1),
+    onEchec: () => {
+      setTransaction(null);
+      lock.current = false;
+      setError("Le paiement a été refusé. Vous pouvez réessayer.");
+    },
+  });
   const operatorChoices: ReadonlyArray<
     readonly ["" | "orange" | "mtn", string]
   > = [
@@ -179,7 +200,11 @@ export function MarketplacePayment({
     const abort = new AbortController();
     controller.current = abort;
     try {
-      const result = await api<{ transId: string; montant: number }>(
+      const result = await api<{
+        transId: string;
+        montant: number;
+        instruction: string;
+      }>(
         jeton ? "/paiements/sans-compte/direct" : "/paiements/direct",
         {
           methode: "POST",
@@ -193,7 +218,11 @@ export function MarketplacePayment({
         },
       );
       if (!abort.signal.aborted)
-        setTransaction({ id: result.transId, since: Date.now() });
+        setTransaction({
+          id: result.transId,
+          since: Date.now(),
+          instruction: result.instruction,
+        });
     } catch (cause) {
       if (!abort.signal.aborted) {
         lock.current = false;
@@ -321,8 +350,9 @@ export function MarketplacePayment({
                     <div>
                       <b>Validez la demande sur votre téléphone.</b>
                       <p>
-                        Ne saisissez jamais votre code secret sur KatiMarket.
-                        Nous attendons la confirmation du prestataire.
+                        {transaction.instruction} Ne saisissez jamais votre
+                        code secret sur KatiMarket. Nous attendons la
+                        confirmation du prestataire.
                       </p>
                       <small>Transaction : {transaction.id}</small>
                     </div>

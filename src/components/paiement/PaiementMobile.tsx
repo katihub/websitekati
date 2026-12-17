@@ -7,6 +7,7 @@ import { formatPrice } from '@/lib/format'
 import { useAccount } from '@/lib/account'
 import { shopWhatsapp, whatsappHref } from '@/lib/comptoirs'
 import { usePaymentOperators } from '@/lib/payment-operators'
+import { useVerificationPaiement } from '@/lib/verification-paiement'
 
 /**
  * PAYER SA COMMANDE DEPUIS SON TELEPHONE.
@@ -30,13 +31,13 @@ import { usePaymentOperators } from '@/lib/payment-operators'
 
 /** How long to keep watching before saying so plainly. */
 const ATTENTE_MAX_MS = 180_000
-/** Between two checks: the backend learns of the payment from Kratospay, not from this screen. */
-const INTERVALLE_MS = 4_000
+/** The backend response includes a cooldown; keep a modest order refresh cadence. */
+const INTERVALLE_MS = 8_000
 
 type Etat =
   | { phase: 'saisie' }
   | { phase: 'envoi' }
-  | { phase: 'attente'; transId: string; depuis: number }
+  | { phase: 'attente'; transId: string; depuis: number; instruction: string }
   | { phase: 'paye' }
   | { phase: 'echec'; message: string }
 
@@ -127,20 +128,34 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
     commande.resteAPayer <= 0 ? { phase: 'paye' } : { phase: 'saisie' },
   )
   const [reste, setReste] = useState(commande.resteAPayer)
+  const [relance, setRelance] = useState(0)
   const vivant = useRef(true)
 
   useEffect(() => () => {
     vivant.current = false
   }, [])
 
+  // Polling de secours : demande au backend de relire KratosPay, sans jamais
+  // exposer la clé API au navigateur. Le backend applique le statut de façon
+  // idempotente et impose son cooldown par transaction.
+  useVerificationPaiement({
+    actif: etat.phase === 'attente',
+    chemin: etat.phase === 'attente'
+      ? jeton
+        ? `/paiements/sans-compte/commandes/${encodeURIComponent(commande.reference)}/verification`
+        : `/paiements/commandes/${encodeURIComponent(commande.reference)}/verification`
+      : null,
+    jetonSuivi: jeton,
+    onPaye: () => setRelance((value) => value + 1),
+    onEchec: () => setEtat({ phase: 'echec', message: 'Le paiement a été refusé. Vous pouvez réessayer.' }),
+  })
+
   /**
-   * WATCHES THE ORDER, NOT THE GATEWAY.
+   * REQUESTS A BACKEND VERIFICATION, THEN READS THE ORDER.
    *
-   * Asking the gateway from here would be the obvious move — and the wrong
-   * one. It would need the API key in the browser, and above all it answers
-   * a different question: whether the GATEWAY thinks it collected, not
-   * whether the SHOP considers the order settled. Only the backend closes an
-   * order, so only the order can be believed.
+   * The browser never calls KratosPay or holds its API key. KatiMarket checks
+   * the provider, applies the result, and the order remains the source of truth
+   * for what the shop considers settled.
    */
   useEffect(() => {
     if (reste <= 0 || etat.phase === 'paye') return
@@ -152,6 +167,7 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
       if (!vivant.current || controleur.signal.aborted || verificationEnCours) return
       verificationEnCours = true
       try {
+        if (controleur.signal.aborted) return
         const fraiche = await api<Commande>(
           jeton
             ? `/commandes/sans-compte/${encodeURIComponent(commande.reference)}`
@@ -199,14 +215,14 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
       window.removeEventListener('focus', verifierAuRetour)
       document.removeEventListener('visibilitychange', verifierAuRetour)
     }
-  }, [etat, reste, commande.reference, jeton])
+  }, [etat, reste, commande.reference, jeton, relance])
 
   const payer = useCallback(async () => {
     if (etat.phase === 'envoi' || etat.phase === 'attente') return
     setEtat({ phase: 'envoi' })
 
     try {
-      const reponse = await api<{ transId: string; montant: number }>(
+      const reponse = await api<{ transId: string; montant: number; instruction: string }>(
         jeton ? '/paiements/sans-compte/direct' : '/paiements/direct',
         {
           methode: 'POST',
@@ -218,7 +234,12 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
           jetonSuivi: jeton ?? undefined,
         },
       )
-      setEtat({ phase: 'attente', transId: reponse.transId, depuis: Date.now() })
+      setEtat({
+        phase: 'attente',
+        transId: reponse.transId,
+        depuis: Date.now(),
+        instruction: reponse.instruction,
+      })
     } catch (erreur) {
       setEtat({ phase: 'echec', message: expliquer(erreur) })
     }
@@ -257,8 +278,8 @@ export function PaiementMobile({ commande, jeton = null }: { commande: Commande;
             Composez votre code sur le {telephone}
           </p>
           <p className="mt-1 text-small text-ink-2">
-            Une demande de paiement vient d’être envoyée sur ce téléphone. Cette page se met à
-            jour toute seule dès que le règlement nous parvient — ne la fermez pas.
+            {etat.instruction} Cette page se met à jour toute seule dès que le règlement nous
+            parvient — ne la fermez pas.
           </p>
           {/* Naming the transaction is not decoration: it is what the counter
               asks for when a customer calls to say the money left. */}

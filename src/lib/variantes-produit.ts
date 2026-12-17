@@ -5,10 +5,11 @@ import type { StatutStock } from './stock'
  * composant pour etre testees par `node --test`. La reference est facultative :
  * vide, KatiMarket la compose (prefixe boutique, nom du produit, numerotation).
  */
-export type LigneVariante = { libelle: string; attributs: Record<string, string>; imageUrls: string[]; reference: string; prix: string; prixBarre: string; minimum: string; quantite: string; statut: StatutStock; devisUniquement: boolean }
+export type LigneVariante = { libelle: string; attributs: Record<string, string>; imageUrls: string[]; reference: string; prix: string; prixBarre: string; minimum: string; maximum: string; quantite: string; statut: StatutStock; devisUniquement: boolean }
 
-export const LIGNE_VIDE: LigneVariante = { libelle: '', attributs: {}, imageUrls: [], reference: '', prix: '', prixBarre: '', minimum: '1', quantite: '', statut: 'en_stock', devisUniquement: false }
+export const LIGNE_VIDE: LigneVariante = { libelle: '', attributs: {}, imageUrls: [], reference: '', prix: '', prixBarre: '', minimum: '1', maximum: '', quantite: '', statut: 'en_stock', devisUniquement: false }
 export const MAX_VARIANTES = 20
+export const MAX_QUANTITE_MAXIMALE = 1_000_000
 
 /** Tous les axes de catégorie enrichissent une variante sans jamais bloquer sa création. */
 export const axeVarianteFacultatif = (_axe: string) => true
@@ -76,6 +77,7 @@ export function problemeVariante(ligne: LigneVariante, plusieurs: boolean, suivi
   if (!(prix >= 1)) return { champ: 'prix', message: 'Indiquez un prix valide en FCFA (chiffres seulement).' }
   if (ligne.prixBarre.trim() && !(entier(ligne.prixBarre) > prix)) return { champ: 'prixBarre', message: 'Le prix barré doit être supérieur au prix de vente.' }
   if (!(entier(ligne.minimum) >= 1)) return { champ: 'minimum', message: 'Le minimum commandable est d’au moins 1.' }
+  if (ligne.maximum.trim() && (!(entier(ligne.maximum) >= entier(ligne.minimum)) || entier(ligne.maximum) > MAX_QUANTITE_MAXIMALE)) return { champ: 'maximum', message: `Le maximum commandable doit être supérieur ou égal au minimum, sans dépasser ${MAX_QUANTITE_MAXIMALE.toLocaleString('fr-FR')}.` }
   if (suiviStock && ligne.quantite.trim() && !(entier(ligne.quantite) >= 0 && entier(ligne.quantite) <= 1_000_000)) return { champ: 'quantite', message: 'La quantité doit être comprise entre 0 et 1 000 000.' }
   return null
 }
@@ -122,6 +124,7 @@ export function variantesPourApi(lignes: readonly LigneVariante[], suiviStock = 
     prixFcfa: entier(ligne.prix),
     ...(ligne.prixBarre.trim() ? { prixReferenceFcfa: entier(ligne.prixBarre) } : {}),
     quantiteMinimale: entier(ligne.minimum),
+    ...(ligne.maximum.trim() ? { quantiteMaximale: entier(ligne.maximum) } : {}),
     ...(suiviStock && ligne.quantite.trim() ? { quantiteInitiale: entier(ligne.quantite) } : {}),
     devisUniquement: ligne.devisUniquement,
     statutStock: ligne.statut,

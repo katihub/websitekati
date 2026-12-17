@@ -463,7 +463,7 @@ function AjoutProduit({ cleBrouillon, boutiqueId, nomBoutique, canPublish, direc
         const brouillon = lireBrouillonProduit(window.localStorage, boutiqueId, cleCreation)
         if (brouillon) {
           setValues(brouillon.values)
-          setVariantes(brouillon.variantes.map((variante) => ({ ...variante, imageUrls: [] })))
+          setVariantes(brouillon.variantes.map((variante) => ({ ...variante, maximum: variante.maximum ?? '', imageUrls: [] })))
           setVente(brouillon.vente)
           setAutres(brouillon.autres)
           setBrouillonEnregistreLe(brouillon.enregistreLe)

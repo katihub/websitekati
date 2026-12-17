@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { api, telechargerApi } from '@/lib/api'
 import { capacitesCommandeVendeur, filtrerCommandesVendeur } from '@/lib/commandes-vendeur'
 import { libelleEtatPaiement, libelleModeReglement, type EtatPaiementCommande } from '@/lib/commandes'
+import { LIBELLE_MODE, type DeliveryMode } from '@/lib/modes-livraison'
 import { useMarketplaceLanguage } from '@/lib/language'
 import { ChampTexte, FenetreAction } from '@/components/ui/FenetreAction'
 import { ShopIcon } from '../ShopIcon'
@@ -23,10 +24,16 @@ export type CommandeBoutique = {
   reference: string
   statut: string
   modeLivraison: string
+  noteAgence?: string | null
   totalNetProduits: number
   netVendeurPrevu: number
   creeLe: string
   lignesRefusables?: boolean
+  client?: {
+    nom: string | null
+    telephone: string | null
+    adresse: unknown
+  }
   paiement: {
     etatGlobal: EtatPaiementCommande
     mode: 'acompte' | 'complet' | 'livraison' | null
@@ -65,6 +72,28 @@ const STATUTS: Record<string, { fr: string; en: string }> = {
 
 function statutCommande(statut: string, en: boolean) {
   return STATUTS[statut]?.[en ? 'en' : 'fr'] ?? statut.replaceAll('_', ' ')
+}
+
+function modeLivraisonLibelle(mode: string, en: boolean) {
+  if (!en) return LIBELLE_MODE[mode as DeliveryMode] ?? mode.replaceAll('_', ' ')
+  const libelles: Partial<Record<DeliveryMode, string>> = {
+    katihub: 'Kati Express',
+    vendeur: 'Shop delivery',
+    retrait: 'Store pickup',
+    agence: 'Agency shipping',
+  }
+  return libelles[mode as DeliveryMode] ?? mode.replaceAll('_', ' ')
+}
+
+function adresseCommande(adresse: unknown, mode: string, noteAgence?: string | null) {
+  if (!adresse || typeof adresse !== 'object' || Array.isArray(adresse)) return noteAgence ?? ''
+  const lire = (cle: string) => {
+    const valeur = Reflect.get(adresse, cle)
+    return typeof valeur === 'string' && valeur.trim() ? valeur.trim() : ''
+  }
+  if (mode === 'retrait') return [lire('adresseRetrait'), lire('ville')].filter(Boolean).join(', ')
+  if (mode === 'agence') return [lire('agence') || noteAgence, lire('ville')].filter(Boolean).join(', ')
+  return [lire('ville'), lire('quartier'), lire('repere')].filter(Boolean).join(', ')
 }
 
 export function CommandesBoutique({ shopId, listing, onRefresh, onOpenPanel }: Props) {
@@ -174,7 +203,7 @@ export function CommandesBoutique({ shopId, listing, onRefresh, onOpenPanel }: P
             >
               <td><strong>{element.reference}</strong></td>
               <td>{element.lignes.length}</td>
-              <td>{element.modeLivraison.replaceAll('_', ' ')}</td>
+              <td>{modeLivraisonLibelle(element.modeLivraison, en)}</td>
               <td>{element.paiement.mode === 'livraison' && element.paiement.etatGlobal === 'non_demande' ? (en ? 'On delivery' : 'À la livraison') : libelleEtatPaiement(element.paiement.etatGlobal)}</td>
               <td><strong>{argent(element.totalNetProduits)}</strong></td>
               <td><span data-status={element.statut}>{statutCommande(element.statut, en)}</span></td>
@@ -222,7 +251,18 @@ export function CommandesBoutique({ shopId, listing, onRefresh, onOpenPanel }: P
 
           <section className={styles.ordersDetailSection}>
             <header><ShopIcon name="truck" /><h4>{en ? 'Fulfilment' : 'Livraison et remise'}</h4></header>
-            <dl><div><dt>{en ? 'Method' : 'Mode'}</dt><dd>{commande.modeLivraison.replaceAll('_', ' ')}</dd></div><div><dt>{en ? 'Order status' : 'État commande'}</dt><dd>{statutCommande(commande.statut, en)}</dd></div></dl>
+            <dl><div><dt>{en ? 'Method' : 'Mode'}</dt><dd>{modeLivraisonLibelle(commande.modeLivraison, en)}</dd></div><div><dt>{en ? 'Order status' : 'État commande'}</dt><dd>{statutCommande(commande.statut, en)}</dd></div></dl>
+          </section>
+
+          <section className={styles.ordersDetailSection} data-testid="seller-order-customer">
+            <header><ShopIcon name="users" /><h4>{en ? 'Customer' : 'Client'}</h4></header>
+            <dl>
+              <div><dt>{en ? 'Name' : 'Nom'}</dt><dd>{commande.client?.nom || '—'}</dd></div>
+              {commande.client?.telephone ? <div><dt>{en ? 'Phone' : 'Téléphone'}</dt><dd><a href={`tel:${commande.client.telephone}`}>{commande.client.telephone}</a></dd></div> : null}
+              {adresseCommande(commande.client?.adresse, commande.modeLivraison, commande.noteAgence) ? (
+                <div><dt>{commande.modeLivraison === 'retrait' ? (en ? 'Pickup address' : 'Adresse de retrait') : commande.modeLivraison === 'agence' ? (en ? 'Agency' : 'Agence') : (en ? 'Delivery address' : 'Adresse de livraison')}</dt><dd>{adresseCommande(commande.client?.adresse, commande.modeLivraison, commande.noteAgence)}</dd></div>
+              ) : null}
+            </dl>
           </section>
 
           <footer className={styles.ordersTotals}>

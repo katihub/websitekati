@@ -30,10 +30,24 @@ export class ErreurApi extends Error {
     readonly code: number,
     message: string,
     readonly detail?: unknown,
+    /** Délai demandé par le serveur (`Retry-After`), en millisecondes. */
+    readonly retryAfterMs?: number,
   ) {
     super(message)
     this.name = 'ErreurApi'
   }
+}
+
+/**
+ * `Retry-After` est soit un nombre de secondes, soit une date HTTP. Les deux
+ * formes sont acceptées ; une valeur illisible ne doit pas bloquer l'appelant.
+ */
+function delaiRetryAfter(valeur: string | null): number | undefined {
+  if (!valeur) return undefined
+  const secondes = Number(valeur)
+  if (Number.isFinite(secondes)) return Math.max(0, secondes * 1_000)
+  const date = Date.parse(valeur)
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined
 }
 
 interface Options {
@@ -141,7 +155,7 @@ export async function api<T>(chemin: string, options: Options = {}): Promise<T> 
     // lu par la personne devant l'ecran, alors qu'un « Erreur 409 » ne lui
     // apprend rien de ce qu'elle doit faire.
     const message = extraireMessage(donnees) ?? `Le service a répondu ${reponse.status}`
-    throw new ErreurApi(reponse.status, message, donnees)
+    throw new ErreurApi(reponse.status, message, donnees, delaiRetryAfter(reponse.headers.get('retry-after')))
   }
 
   return donnees as T
@@ -182,8 +196,8 @@ export async function televerserApi<T>(chemin: string, corps: FormData, options:
           }
         }
         if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENEMENT_SESSION_INVALIDE))
-        rejeter(new ErreurApi(requete.status, extraireMessage(donnees) ?? `Le service a répondu ${requete.status}`, donnees))
-      } else rejeter(new ErreurApi(requete.status, extraireMessage(donnees) ?? `Le service a répondu ${requete.status}`, donnees))
+        rejeter(new ErreurApi(requete.status, extraireMessage(donnees) ?? `Le service a répondu ${requete.status}`, donnees, delaiRetryAfter(requete.getResponseHeader('Retry-After'))))
+      } else rejeter(new ErreurApi(requete.status, extraireMessage(donnees) ?? `Le service a répondu ${requete.status}`, donnees, delaiRetryAfter(requete.getResponseHeader('Retry-After'))))
     }
     requete.onerror = () => { terminer(); rejeter(new ErreurApi(0, 'La connexion a été interrompue pendant l’envoi.')) }
     requete.ontimeout = () => { terminer(); rejeter(new ErreurApi(0, 'L’envoi prend trop de temps. Vérifiez votre connexion puis reprenez-le.')) }

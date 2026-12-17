@@ -95,6 +95,7 @@ export type MarketplaceProduct = {
     statutStock?: 'en_stock' | 'rupture' | 'reapprovisionnement'
     /** MOQ : la quantite minimale commandable chez cette boutique. */
     quantiteMinimale?: number
+    quantiteMaximale?: number | null
     /** KatiMarket a recu et teste l'article de cette boutique. */
     verifieParKatiLe?: string | null
     /** `ville` : la ville principale ; `villesLivraison` : toutes les villes couvertes par la boutique. */

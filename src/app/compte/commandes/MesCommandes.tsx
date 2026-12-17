@@ -28,13 +28,16 @@ export function MesCommandes() {
   const { session, chargement } = useSession()
   const { open: ouvrirCompte } = useAccount()
   const [etat, setEtat] = useState<Etat>({ phase: 'chargement' })
+  const [saisieRecherche, setSaisieRecherche] = useState('')
+  const [recherche, setRecherche] = useState('')
 
   useEffect(() => {
     // Sans session, rien à charger : le cas « non connecté » est décidé au
     // rendu, pas écrit ici — un setState synchrone dans l'effet est interdit.
     if (!apiDisponible || chargement || !session) return
     const controleur = new AbortController()
-    api<CommandeResume[]>('/commandes', { signal: controleur.signal })
+    const chemin = recherche ? `/commandes?q=${encodeURIComponent(recherche)}` : '/commandes'
+    api<CommandeResume[]>(chemin, { signal: controleur.signal })
       .then((commandes) => {
         if (!controleur.signal.aborted) setEtat({ phase: 'prete', commandes })
       })
@@ -46,7 +49,7 @@ export function MesCommandes() {
         })
       })
     return () => controleur.abort()
-  }, [session, chargement, en])
+  }, [session, chargement, en, recherche])
 
   if (chargement) {
     return (
@@ -87,19 +90,75 @@ export function MesCommandes() {
     )
   }
 
+  function barreRecherche() {
+    return (
+      <form
+        role="search"
+        aria-label={en ? 'Search your orders' : 'Rechercher dans mes commandes'}
+        onSubmit={(event) => {
+          event.preventDefault()
+          const terme = saisieRecherche.trim()
+          if (terme === recherche) return
+          setEtat({ phase: 'chargement' })
+          setRecherche(terme)
+        }}
+        className="mb-4 flex gap-2"
+      >
+        <label className="sr-only" htmlFor="recherche-commandes-client">
+          {en ? 'Order reference or product' : 'Référence de commande ou produit'}
+        </label>
+        <input
+          id="recherche-commandes-client"
+          type="search"
+          value={saisieRecherche}
+          onChange={(event) => setSaisieRecherche(event.target.value)}
+          placeholder={en ? 'Search an order or product…' : 'Rechercher une commande ou un produit…'}
+          className="min-h-11 min-w-0 flex-1 rounded-control border border-rule bg-paper px-3 text-small text-ink placeholder:text-ink-3"
+        />
+        <button
+          type="submit"
+          aria-label={en ? 'Search orders' : 'Rechercher les commandes'}
+          className="press inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-control bg-primary px-4 text-small font-bold text-on-surface"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="10.8" cy="10.8" r="6.8" />
+            <path d="m16 16 5 5" />
+          </svg>
+          <span className="hidden sm:inline">{en ? 'Search' : 'Rechercher'}</span>
+        </button>
+        {recherche ? (
+          <button type="button" onClick={() => { setSaisieRecherche(''); setEtat({ phase: 'chargement' }); setRecherche('') }} className="min-h-11 rounded-control border border-rule px-3 text-small text-ink-2">
+            {en ? 'Clear' : 'Effacer'}
+          </button>
+        ) : null}
+      </form>
+    )
+  }
+
   if (etat.commandes.length === 0) {
     return (
-      <div className="rounded-well border border-rule bg-space p-4">
-        <p className="text-small text-ink">{en ? 'You have no orders yet.' : 'Vous n’avez pas encore de commande.'}</p>
-        <Link href="/" className="mt-3 inline-flex text-micro text-secondary underline underline-offset-2">
-          {en ? 'Browse the catalogue' : 'Parcourir le catalogue'}
-        </Link>
-      </div>
+      <>
+        {barreRecherche()}
+        <div className="rounded-well border border-rule bg-space p-4">
+          {recherche ? (
+            <p className="text-small text-ink">{en ? `No orders match “${recherche}”.` : `Aucune commande ne correspond à « ${recherche} ».`}</p>
+          ) : (
+            <>
+              <p className="text-small text-ink">{en ? 'You have no orders yet.' : 'Vous n’avez pas encore de commande.'}</p>
+              <Link href="/" className="mt-3 inline-flex text-micro text-secondary underline underline-offset-2">
+                {en ? 'Browse the catalogue' : 'Parcourir le catalogue'}
+              </Link>
+            </>
+          )}
+        </div>
+      </>
     )
   }
 
   return (
-    <ul className="flex flex-col gap-2">
+    <>
+      {barreRecherche()}
+      <ul className="flex flex-col gap-2">
       {etat.commandes.map((c) => (
         <li key={c.id}>
           <Link
@@ -131,7 +190,8 @@ export function MesCommandes() {
           </Link>
         </li>
       ))}
-    </ul>
+      </ul>
+    </>
   )
 }
 

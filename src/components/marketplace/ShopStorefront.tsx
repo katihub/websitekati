@@ -57,7 +57,7 @@ function StoreProductCard({ offer, shop, compact = false }: { offer: OffreBoutiq
   const specs = productCardSpecs(offer, compact ? 2 : 3)
   function add() {
     if (!canAdd || offer.prixFcfa === null || offer.devisUniquement) return
-    cart.add({ slug: offer.produit.slug, name: offer.titre ?? offer.produit.nom, price: offer.prixFcfa, image: illustration, offerId: offer.id, boutiqueId: shop.id, boutiqueNom: shop.nom, modesLivraison: shop.modesLivraison.filter((mode): mode is 'vendeur' | 'katihub' => mode === 'vendeur' || mode === 'katihub'), villesLivraison: shop.villesLivraison, disponible: offer.disponible })
+    cart.add({ slug: offer.produit.slug, name: offer.titre ?? offer.produit.nom, price: offer.prixFcfa, image: illustration, offerId: offer.id, boutiqueId: shop.id, boutiqueNom: shop.nom, modesLivraison: offer.modesLivraison?.filter(estModeLivraison) ?? shop.modesLivraison.filter(estModeLivraison), villesLivraison: shop.villesLivraison, disponible: offer.disponible })
   }
   return <article className={`${styles.productCard} ${compact ? styles.compactCard : ''}`} data-shop-offer={offer.id}>
     <Link className={styles.productVisual} href={href} aria-label={`Voir ${offer.produit.nom}`}>

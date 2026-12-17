@@ -28,6 +28,16 @@ test('une quantite initiale vide reste facultative et laisse le statut decider',
   assert.equal(erreurVariantes([ligne({ prix: '5000', quantite: '12' })], true), '')
 })
 
+test('le maximum commandable est facultatif et valide par rapport au minimum', () => {
+  const sansMaximum = variantesPourApi([ligne({ prix: '5000' })])[0]
+  assert.equal('quantiteMaximale' in sansMaximum, false)
+  const avecMaximum = variantesPourApi([ligne({ prix: '5000', minimum: '3', maximum: '8' })])[0]
+  assert.equal(avecMaximum.quantiteMaximale, 8)
+  assert.equal(variantesPourApi([ligne({ prix: '5000', maximum: '10000' })])[0].quantiteMaximale, 10000)
+  assert.equal(problemesVariantes([ligne({ prix: '5000', minimum: '3', maximum: '2' })])[0]?.champ, 'maximum')
+  assert.equal(problemesVariantes([ligne({ prix: '5000', maximum: '1000001' })])[0]?.champ, 'maximum')
+})
+
 test('une quantite renseignee est envoyee, y compris pour un produit sur devis', () => {
   const saisie = ligne({ prix: '5000', quantite: '12', devisUniquement: true })
   assert.equal(variantesPourApi([saisie])[0].quantiteInitiale, 12)
