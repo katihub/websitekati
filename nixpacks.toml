@@ -3,6 +3,6 @@ cmds = ["npm ci --include=optional"]
 
 [phases.build]
 cmds = [
-  "node -e \"require.resolve('@tailwindcss/oxide-linux-x64-gnu')\"",
+  "npm pack @tailwindcss/oxide-linux-x64-gnu@4.3.3 --pack-destination /tmp && mkdir -p node_modules/@tailwindcss/oxide-linux-x64-gnu && tar -xzf /tmp/tailwindcss-oxide-linux-x64-gnu-4.3.3.tgz -C node_modules/@tailwindcss/oxide-linux-x64-gnu --strip-components=1 && rm /tmp/tailwindcss-oxide-linux-x64-gnu-4.3.3.tgz && node -e \"require('@tailwindcss/oxide-linux-x64-gnu')\"",
   "npm run build"
 ]
