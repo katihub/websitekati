@@ -1,2 +1,6 @@
 [phases.install]
-cmds = ["npm ci --include=optional"]
+cmds = [
+  "npm ci --include=optional",
+  "npm install --no-save --package-lock=false --include=optional @tailwindcss/oxide-linux-x64-gnu@4.3.3",
+  "node -e \"require('@tailwindcss/oxide-linux-x64-gnu')\""
+]
