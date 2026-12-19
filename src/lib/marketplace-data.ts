@@ -274,7 +274,7 @@ export const lireBoutiqueMarketplace = cache(async (slug: string) => {
   }
 })
 
-export async function lireOffresMarketplace(params: ParametresOffresMarketplace = {}, visiteur?: string): Promise<ListeOffresMarketplace> {
+export async function lireOffresMarketplace(params: ParametresOffresMarketplace = {}, visiteur?: string, signal?: AbortSignal): Promise<ListeOffresMarketplace> {
   const query = parametresOffresMarketplace(params)
   const vide: ListeOffresMarketplace = {
     indisponible: true,
@@ -283,13 +283,17 @@ export async function lireOffresMarketplace(params: ParametresOffresMarketplace 
     filtres: { q: params.q ?? null, categorie: params.categorie ?? null, boutique: params.boutique ?? null, tri: params.tri ?? 'recent' },
   }
   try {
-    const reponse = await fetch(`${BASE}/v1/marketplace/offres?${query}`, { headers: visiteur === undefined ? entetesLectureCommune() : entetesPourVisiteur(visiteur), next: { revalidate: 30 } })
+    const reponse = await fetch(`${BASE}/v1/marketplace/offres?${query}`, {
+      headers: visiteur === undefined ? entetesLectureCommune() : entetesPourVisiteur(visiteur),
+      ...(signal ? { cache: 'no-store', signal } : { next: { revalidate: 30 } }),
+    })
     if (!reponse.ok) {
       console.error(`[marketplace] /v1/marketplace/offres : le backend a repondu ${reponse.status}`)
       return vide
     }
     return await reponse.json() as ListeOffresMarketplace
   } catch (erreur) {
+    if (signal?.aborted || (erreur instanceof Error && erreur.name === 'AbortError')) return vide
     console.error(`[marketplace] /v1/marketplace/offres : ${erreur instanceof Error ? erreur.message : String(erreur)}`)
     return vide
   }

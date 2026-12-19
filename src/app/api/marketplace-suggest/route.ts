@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     return NextResponse.json<MarketplaceSuggestReply>({ query, produits: [] }, { headers: SANS_CACHE })
   }
 
-  const resultat = await lireOffresMarketplace({ q: query, page: 1, taille: 6 })
+  const resultat = await lireOffresMarketplace({ q: query, page: 1, taille: 6 }, undefined, request.signal)
   if (resultat.indisponible) {
     return NextResponse.json({ message: 'Catalogue indisponible' }, { status: 503, headers: SANS_CACHE })
   }

@@ -44,7 +44,7 @@ export function MarketplaceSearchForm({ className }: { className: string }) {
           if (error instanceof DOMException && error.name === 'AbortError') return
           setAnswer({ query: asked, produits: null })
         })
-    }, 200)
+    }, 400)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
