@@ -71,18 +71,18 @@ function item(offre: OffreMarketplace): string | null {
     : 'out of stock'
 
   return [
-    '<item>',
-    `<g:id>${xml(offre.id)}</g:id>`,
-    `<g:title>${xml(titre.slice(0, 200))}</g:title>`,
-    `<g:description>${xml(description.slice(0, 5000))}</g:description>`,
-    `<g:availability>${disponibilite}</g:availability>`,
-    `<g:condition>${etat}</g:condition>`,
-    `<g:price>${prix} XAF</g:price>`,
-    `<g:link>${xml(lien)}</g:link>`,
-    `<g:image_link>${xml(image)}</g:image_link>`,
-    ...(offre.produit.marque?.trim() ? [`<g:brand>${xml(offre.produit.marque.trim().slice(0, 70))}</g:brand>`] : []),
-    '</item>',
-  ].join('')
+    '  <item>',
+    `    <g:id>${xml(offre.id)}</g:id>`,
+    `    <g:title>${xml(titre.slice(0, 200))}</g:title>`,
+    `    <g:description>${xml(description.slice(0, 5000))}</g:description>`,
+    `    <g:availability>${disponibilite}</g:availability>`,
+    `    <g:condition>${etat}</g:condition>`,
+    `    <g:price>${prix} XAF</g:price>`,
+    `    <g:link>${xml(lien)}</g:link>`,
+    `    <g:image_link>${xml(image)}</g:image_link>`,
+    ...(offre.produit.marque?.trim() ? [`    <g:brand>${xml(offre.produit.marque.trim().slice(0, 70))}</g:brand>`] : []),
+    '  </item>',
+  ].join('\n')
 }
 
 async function lireToutesLesOffres(): Promise<OffreMarketplace[]> {
@@ -122,13 +122,13 @@ export async function GET() {
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">',
       '<channel>',
-      '<title>KatiMarket - Catalogue produits</title>',
-      `<link>${ORIGINE}</link>`,
-      '<description>Offres publiques disponibles sur KatiMarket</description>',
+      '  <title>KatiMarket - Catalogue produits</title>',
+      `  <link>${ORIGINE}</link>`,
+      '  <description>Offres publiques disponibles sur KatiMarket</description>',
       ...items,
       '</channel>',
       '</rss>',
-    ].join('')
+    ].join('\n')
 
     return new Response(flux, {
       headers: {
