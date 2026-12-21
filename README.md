@@ -68,6 +68,17 @@ Pour le catalogue Meta/Facebook, configurez l'URL de flux
 RSS/XML est actualisé toutes les heures et ne contient que les offres avec prix,
 photo HTTPS et état reconnu.
 
+Le pixel Meta `1229182953014452` envoie les `AddToCart` du navigateur et l'API
+Conversions avec le même `event_id`, pour permettre leur déduplication. Pour
+activer l'envoi serveur, créez un jeton d'accès à l'API Conversions dans le
+Gestionnaire d'événements, puis configurez `META_CONVERSIONS_API_ACCESS_TOKEN`
+dans les variables serveur de Coolify avant de redéployer. Ne préfixez pas ce
+secret avec `NEXT_PUBLIC_` et ne le partagez pas dans le navigateur.
+L'adresse IP transmise à Meta vient de `cf-connecting-ip`, ou à défaut de la
+première adresse valide de `x-forwarded-for`. Le serveur n'utilise pas
+`x-real-ip`, qui peut être l'adresse partagée d'un proxy. Si aucun de ces
+en-têtes ne contient une IP valide, l'adresse IP est omise de l'événement.
+
 ## Développer
 
 Il faut Node.js 20.9 ou plus récent.

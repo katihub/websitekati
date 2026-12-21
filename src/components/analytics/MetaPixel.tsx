@@ -3,14 +3,13 @@
 import { useEffect, useRef } from 'react'
 import Script from 'next/script'
 import { usePathname } from 'next/navigation'
+import { META_PIXEL_ID } from '@/constants/meta-pixel'
 
 declare global {
   interface Window {
     fbq?: (...args: unknown[]) => void
   }
 }
-
-const META_PIXEL_ID = '1229182953014452'
 
 export function MetaPixel() {
   const pathname = usePathname()
