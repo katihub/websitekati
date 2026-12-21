@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { acompteProduitsDepuisAvanceGlobale, avanceGlobaleFcfa, checkLines, groupDeliveries, livrableDans, estimatedDeposit, checkedTotal, fraisAgencePourTrajet } from '../src/lib/marketplace-checkout.ts'
+import { acompteProduitsDepuisAvanceGlobale, avanceGlobaleFcfa, checkLines, groupDeliveries, livrableDans, estimatedDeposit, checkedTotal, fraisAgencePourTrajet, modesLivraisonDisponibles } from '../src/lib/marketplace-checkout.ts'
 
 const line = { slug: 'telephone', name: 'Téléphone', price: 10000, qty: 2, offerId: 'offre-a', boutiqueId: 'boutique-a' }
 const offer = { id: 'offre-a', titre: 'Téléphone', prixFcfa: 12000, disponible: 3, modesLivraison: ['vendeur', 'katihub'], villesLivraison: ['Douala', 'Yaoundé'], boutique: { id: 'boutique-a', nom: 'Boutique A', slug: 'boutique-a' } }
@@ -12,6 +12,8 @@ assert.equal(checkLines([{ ...line, boutiqueId: 'autre' }], [product])[0].issue.
 assert.equal(checkLines([line], [])[0].issue.includes('disponible'), true)
 const tousModes = ['katihub', 'vendeur', 'retrait', 'agence']
 assert.deepEqual(groupDeliveries(checkLines([line], [{ ...product, offres: [{ ...offer, modesLivraison: tousModes }] }]))[0].modes, tousModes)
+assert.deepEqual(modesLivraisonDisponibles(tousModes, false), ['katihub', 'retrait', 'agence'])
+assert.deepEqual(modesLivraisonDisponibles(tousModes, true), tousModes)
 const second = { ...offer, id: 'offre-b', modesLivraison: ['katihub'], villesLivraison: ['douala'] }
 const both = checkLines([line, { ...line, offerId: 'offre-b' }], [{ ...product, offres: [offer, second] }])
 const groupe = groupDeliveries(both)[0]

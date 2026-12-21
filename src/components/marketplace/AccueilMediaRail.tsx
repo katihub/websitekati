@@ -3,14 +3,11 @@
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import type { PublishedBanner } from '@/lib/banners'
+import { texteBanniere } from '@/lib/carrousel-accueil'
 import styles from './AccueilMediaRail.module.css'
 
 const INTERVALLE_DEFILEMENT_MS = 1800
 
-/**
- * Les mots éventuels appartiennent au fichier chargé par l’administration.
- * Ce composant ne superpose volontairement ni titre, ni légende, ni bouton.
- */
 export function AccueilMediaRail({ medias }: { medias: readonly PublishedBanner[] }) {
   const viewport = useRef<HTMLDivElement>(null)
   const suspendu = useRef(false)
@@ -65,24 +62,32 @@ export function AccueilMediaRail({ medias }: { medias: readonly PublishedBanner[
     onTouchCancel={() => { suspendu.current = false }}
   >
     <div className={styles.track}>
-      {medias.map((media) => <Link
-        key={media.id}
-        href={media.href}
-        className={styles.card}
-        aria-label={media.alt}
-      >
-        <picture>
-          <source media="(max-width: 640px)" srcSet={media.mobile.url} />
-          <img
-            src={media.large.url}
-            alt=""
-            width={media.large.largeur}
-            height={media.large.hauteur}
-            loading="lazy"
-            style={{ objectPosition: `${media.focus}% center` }}
-          />
-        </picture>
-      </Link>)}
+      {medias.map((media) => {
+        const texte = texteBanniere(media)
+        return <Link
+          key={media.id}
+          href={media.href}
+          className={styles.card}
+          aria-label={texte.titre || media.alt}
+          data-tonalite={media.tonalite}
+        >
+          <picture>
+            <source media="(max-width: 640px)" srcSet={media.mobile.url} />
+            <img
+              src={media.large.url}
+              alt=""
+              width={media.large.largeur}
+              height={media.large.hauteur}
+              loading="lazy"
+              style={{ objectPosition: `${media.focus}% center` }}
+            />
+          </picture>
+          <span className={styles.copy}>
+            <b>{texte.titre}</b>
+            <small>{texte.action}<span aria-hidden="true"> →</span></small>
+          </span>
+        </Link>
+      })}
     </div>
   </div>
 }

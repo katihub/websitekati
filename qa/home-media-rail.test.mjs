@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const root = new URL('../', import.meta.url)
 
-test('the home media rail is image-only, responsive and connected to its dedicated placement', async () => {
+test('the home media rail displays editable titles and actions with responsive artwork', async () => {
   const [component, styles, home, banners] = await Promise.all([
     readFile(new URL('src/components/marketplace/AccueilMediaRail.tsx', root), 'utf8'),
     readFile(new URL('src/components/marketplace/AccueilMediaRail.module.css', root), 'utf8'),
@@ -13,7 +13,10 @@ test('the home media rail is image-only, responsive and connected to its dedicat
   ])
 
   assert.match(component, /<picture>/)
-  assert.doesNotMatch(component, /<h[1-6](?:\s|>)|<p(?:\s|>)|<button(?:\s|>)/)
+  assert.match(component, /texteBanniere\(media\)/)
+  assert.match(component, /href=\{media\.href\}/)
+  assert.match(component, /<b>\{texte\.titre\}<\/b>/)
+  assert.match(component, /<small>\{texte\.action\}/)
   assert.match(component, /INTERVALLE_DEFILEMENT_MS = 1800/)
   assert.match(component, /setInterval\(avancer, INTERVALLE_DEFILEMENT_MS\)/)
   assert.match(styles, /calc\(\(100% - 36px\) \/ 4\)/)

@@ -24,8 +24,8 @@ export function libelleDisponibilite(disponible: number | null | undefined) {
 
 /**
  * LES TROIS STATUTS DE STOCK (6 novembre 2026), choisis par la boutique : « En
- * stock » et « En reapprovisionnement » se commandent, « Hors stock » se voit
- * sans s'acheter.
+ * stock » se commande, « En reapprovisionnement » reste visible sans pouvoir
+ * être acheté, « Hors stock » se voit sans s'acheter.
  */
 export type StatutStock = 'en_stock' | 'reapprovisionnement' | 'rupture'
 export const STATUTS_STOCK: readonly StatutStock[] = ['en_stock', 'reapprovisionnement', 'rupture']

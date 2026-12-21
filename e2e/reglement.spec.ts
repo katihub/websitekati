@@ -29,6 +29,8 @@ async function jusquaLaRevue(page: Page) {
     .quand('GET', /^\/marketplace\/services-commande\?/, {
       assurance: { active: true, tauxBps: 500 },
       installations: [{ categorieId: CATEGORIE, nom: 'Téléphones', prixFcfa: 7_500 }],
+      paiementApresCommandeActif: true,
+      livraisonBoutiqueActive: false,
     })
   await page.addInitScript(([o, b]) => {
     localStorage.setItem('nowtech.panier.v1', JSON.stringify([{ slug: 'telephone', name: 'Téléphone', price: 149_000, image: null, qty: 2, offerId: o, boutiqueId: b, boutiqueNom: 'TechMall' }]))
@@ -76,8 +78,8 @@ test('l’acompte, l’assurance décochée par défaut, l’installation et le 
 test('le paiement total a la livraison ne demande aucune avance', async ({ page }) => {
   await jusquaLaRevue(page)
   const reglement = page.getByTestId('reglement-commande')
-  const paiementApresCommande = page.getByLabel(/Payer après commande/)
-  await expect(reglement).toContainText('Avance ou paiement complet via un canal du vendeur après contact.')
+  const paiementApresCommande = page.getByLabel(/Paiement à la livraison/)
+  await expect(reglement).toContainText('Payez le montant de votre commande à la remise du colis')
   await expect(page.getByText('Aucune avance en ligne ; produits, services et frais se règlent à la remise.')).toHaveCount(0)
   await page.getByTestId(`option-installation-${CATEGORIE}`).check()
   await paiementApresCommande.check()

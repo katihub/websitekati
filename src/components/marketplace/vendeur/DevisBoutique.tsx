@@ -72,7 +72,12 @@ export function DevisBoutique({ shopId }: { shopId: string }) {
       {parties?.length ? <ul>{parties.map((partie) => <li key={partie.id} data-testid={`devis-${partie.reference}`} style={{ alignItems: 'flex-start' }}>
         <div>
           <strong>{partie.reference}{partie.devis.entreprise ? ` · ${partie.devis.entreprise}` : ''}</strong>
-          <small>Demandé le {dateCourte(partie.devis.creeLe)}{partie.devis.client.nom ? ` par ${partie.devis.client.nom}` : ''}{partie.devis.client.ville ? `, ${partie.devis.client.ville}` : ''}</small>
+          <div style={{ display: 'grid', gap: 3, margin: '6px 0', padding: '8px 10px', border: '1px solid #dce4ef', borderRadius: 8, background: '#f8fafc' }}>
+            <small><b>Client :</b> {partie.devis.client.nom ?? 'Non renseigné'}{partie.devis.client.ville ? ` · ${partie.devis.client.ville}` : ''}</small>
+            {partie.devis.client.telephone ? <small><b>Téléphone :</b> <a href={`tel:${partie.devis.client.telephone.replace(/\s+/g, '')}`}>{partie.devis.client.telephone}</a></small> : null}
+            {partie.devis.client.courriel ? <small><b>E-mail :</b> <a href={`mailto:${partie.devis.client.courriel}`}>{partie.devis.client.courriel}</a></small> : null}
+          </div>
+          <small>Demandé le {dateCourte(partie.devis.creeLe)}</small>
           {partie.devis.message ? <em>« {partie.devis.message} »</em> : null}
           <small>{partie.lignes.map((l) => `${l.quantiteConfirmee !== null && partie.statut !== 'en_attente' ? `${l.quantiteConfirmee}/` : ''}${l.quantiteDemandee} × ${l.offreTitreCapture}${l.libelleVarianteCapture ? ` (${l.libelleVarianteCapture})` : ''} à ${fcfa(l.prixUnitaireFcfa)}`).join(' · ')}</small>
           {partie.statut === 'confirmee' && partie.valideJusquau ? <small>Délai annoncé : {partie.delaiLivraisonJours} j · valable jusqu’au {dateCourte(partie.valideJusquau)}</small> : null}
@@ -101,6 +106,11 @@ export function DevisBoutique({ shopId }: { shopId: string }) {
       onValider={repondre}
       onFermer={() => setFenetre(null)}
     >
+      <div style={{ display: 'grid', gap: 3, padding: '10px 12px', border: '1px solid #dce4ef', borderRadius: 8, background: '#f8fafc' }}>
+        <small><b>Client :</b> {fenetre.partie.devis.client.nom ?? 'Non renseigné'}{fenetre.partie.devis.client.ville ? ` · ${fenetre.partie.devis.client.ville}` : ''}</small>
+        {fenetre.partie.devis.client.telephone ? <small><b>Téléphone :</b> {fenetre.partie.devis.client.telephone}</small> : null}
+        {fenetre.partie.devis.client.courriel ? <small><b>E-mail :</b> {fenetre.partie.devis.client.courriel}</small> : null}
+      </div>
       {fenetre.partie.lignes.map((ligne) => <ChampTexte key={ligne.id} nom={`quantite-${ligne.id}`} libelle={`${ligne.offreTitreCapture}${ligne.libelleVarianteCapture ? ` — ${ligne.libelleVarianteCapture}` : ''}`} aide={`Demandé : ${ligne.quantiteDemandee} à ${fcfa(ligne.prixUnitaireFcfa)}. Mettez 0 si l’article n’est pas disponible.`} inputMode="numeric" pattern="[0-9]+" required defaultValue={String(ligne.quantiteConfirmee ?? ligne.quantiteDemandee)} />)}
       <div className="grid grid-cols-2 gap-3">
         <ChampTexte nom="delai" libelle="Délai de livraison (jours)" inputMode="numeric" pattern="[0-9]+" required defaultValue={String(fenetre.partie.delaiLivraisonJours ?? 3)} />

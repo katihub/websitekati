@@ -57,7 +57,7 @@ export interface DevisMarketplace {
 
 /** Une partie vue par sa boutique : avec le devis et le client, sans les autres boutiques. */
 export interface PartieDevisBoutique extends PartieDevis {
-  devis: { reference: string; statut: StatutDevis; entreprise: string | null; message: string | null; creeLe: string; client: { nom: string | null; ville: string | null } }
+  devis: { reference: string; statut: StatutDevis; entreprise: string | null; message: string | null; creeLe: string; client: { nom: string | null; ville: string | null; telephone: string | null; courriel: string | null } }
 }
 
 export const LIBELLES_PARTIE: Record<StatutPartieDevis, string> = {

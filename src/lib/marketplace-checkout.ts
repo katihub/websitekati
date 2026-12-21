@@ -65,6 +65,9 @@ export function groupDeliveries(checked: CheckedLine[]): DeliveryGroup[] {
   }
   return [...groups.values()]
 }
+export function modesLivraisonDisponibles(modes: readonly DeliveryMode[], livraisonBoutiqueActive: boolean): DeliveryMode[] {
+  return livraisonBoutiqueActive ? [...modes] : modes.filter(mode => mode !== 'vendeur')
+}
 /** Les lignes d'une boutique sont toutes livrables a domicile dans cette ville. */
 export function livrableDans(group: DeliveryGroup, ville: string): boolean {
   const cle = ville.trim().toLocaleLowerCase('fr')

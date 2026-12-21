@@ -14,6 +14,7 @@ export type OptionsServices = {
   assurance: { active: boolean; tauxBps: number }
   installations: Array<{ categorieId: string; nom: string; prixFcfa: number }>
   paiementApresCommandeActif: boolean
+  livraisonBoutiqueActive: boolean
 }
 
 export type EstimationReglement = {

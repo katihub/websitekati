@@ -10,7 +10,7 @@ import { avecRetour, useIci } from '@/lib/retour'
 import { useAccount, normalisePhone } from '@/lib/account'
 import { enregistrerAdresse, libelleAdresse, useCarnetAdresses } from '@/lib/carnet-adresses'
 import { quartiersDe, trierNomsLocalites, useLocalites } from '@/lib/localites'
-import { avanceGlobaleFcfa, checkedTotal, estimatedDeposit, fraisAgencePourTrajet, groupDeliveries, livrableDans, type DeliveryGroup, type MarketplaceOrder } from '@/lib/marketplace-checkout'
+import { avanceGlobaleFcfa, checkedTotal, estimatedDeposit, fraisAgencePourTrajet, groupDeliveries, livrableDans, modesLivraisonDisponibles, type DeliveryGroup, type MarketplaceOrder } from '@/lib/marketplace-checkout'
 import { DESCRIPTION_MODE, LIBELLE_MODE, livraisonADomicile, type DeliveryMode } from '@/lib/modes-livraison'
 import { usePolitiqueKati } from '@/lib/kati'
 import { estimerReglement, montantAssurance } from '@/lib/reglement'
@@ -47,6 +47,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
   const ici = useIci()
   const lines = cart.lines.filter(line => selectedKeys === null || selectedKeys.includes(cartLineKey(line)))
   const { checked, loading, error: serviceError, refresh } = useCheckedCart(lines)
+  const options = useOptionsServices(lines.flatMap(line => line.offerId ? [line.offerId] : []))
   const accessoryCategories = [...new Set(checked.map(item => item.categorieId).filter((id): id is string => Boolean(id)))].join(',')
   const accessorySlugs = [...new Set(lines.map(line => line.slug))].join(',')
   const accessoryQuery = buildAccessoryRecommendationQuery(accessoryCategories ? accessoryCategories.split(',') : [], accessorySlugs ? accessorySlugs.split(',') : [])
@@ -63,7 +64,10 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
       .catch(() => { if (active) setAccessoryResult({ query: accessoryQuery, offers: [] }) })
     return () => { active = false }
   }, [accessoryQuery, loading, serviceError])
-  const groups = groupDeliveries(checked)
+  const groups = groupDeliveries(checked).map(group => ({
+    ...group,
+    modes: modesLivraisonDisponibles(group.modes, options?.livraisonBoutiqueActive ?? false),
+  }))
   const total = checkedTotal(checked)
   const count = lines.reduce((sum, line) => sum + line.qty, 0)
   const localites = useLocalites()
@@ -75,7 +79,6 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
   const [contact, setContact] = useState({ nom: '', telephone: '', courriel: '' })
   const [modes, setModes] = useState<Record<string, DeliveryMode>>({})
   const [notesAgence, setNotesAgence] = useState<Record<string, string>>({})
-  const [terms, setTerms] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const request = useRef<{ body: string; key: string } | null>(null)
@@ -141,7 +144,6 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
   const [choix, setChoix] = useState<ChoixReglement>({ mode: 'acompte', acompteProduitsFcfa: null, assurance: false, installations: [], katiUtilises: 0 })
   const minimumAcompte = estimatedDeposit(total)
   const acompteProduitsFcfa = choix.acompteProduitsFcfa ?? minimumAcompte
-  const options = useOptionsServices(lines.flatMap(line => line.offerId ? [line.offerId] : []))
   const choixActif = options && !options.paiementApresCommandeActif && choix.mode === 'livraison'
     ? { ...choix, mode: 'acompte' as const }
     : choix
@@ -178,7 +180,6 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
     const sansNote = groups.find(group => deliveryMode(group) === 'agence' && (notesAgence[group.id] ?? '').trim().length < 3)
     if (sansNote) return `Précisez l’agence de voyage (et sa ville) où ${sansNote.name} doit déposer votre colis.`
     if (acompteInvalide) return `Choisissez une avance globale comprise entre ${money(minimumAvance)} et ${money(maximumAvance)}.`
-    if (!terms) return 'Acceptez les conditions de vente pour commander.'
     return ''
   }
 
@@ -326,7 +327,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
       <section className={styles.panel}>
         <div className={styles.depositExplanation} data-testid="a-payer-maintenant"><b>{money(reglement.aPayerMaintenantFcfa)}</b><span>{modePaiement === 'livraison' ? 'Aucune avance : la commande est confirmée maintenant et son montant est réglé à la remise.' : reglement.aPayerMaintenantFcfa === 0 ? 'Rien à payer maintenant : vos KATI couvrent l’acompte. La commande sera confirmée dès son enregistrement.' : `À régler par Orange Money ou MTN Mobile Money, juste après l’enregistrement de la commande${modePaiement === 'acompte' ? ` : votre acompte de ${money(reglement.produitsPayesAvanceFcfa)} sur les produits` : ''}${reglement.assuranceFcfa + reglement.installationFcfa ? ' et les services' : ''}${reglement.remiseKatiFcfa ? `, moins ${money(reglement.remiseKatiFcfa)} payés en KATI` : ''}.`}</span></div>
         <p data-testid="a-payer-livraison">{reglement.aPayerLivraisonFcfa ? `À la livraison : ${money(reglement.aPayerLivraisonFcfa)}${modePaiement !== 'complet' && fees ? `, dont ${money(fees)} de frais de livraison` : ''}.` : 'Rien à régler au livreur.'}</p>
-        <label className={styles.terms}><input type="checkbox" checked={terms} onChange={event => setTerms(event.target.checked)}/><strong>J’ai vérifié ma commande et j’accepte les <Link href="/conditions-generales-vente">conditions de vente</Link>.</strong></label>
+        <p className={styles.termsNote}>En passant la commande, vous acceptez nos <Link href="/conditions-generales-vente">conditions générales de vente</Link>.</p>
       </section>
       {(!loading && !serviceError ? checked.filter(item => item.issue) : []).map(item => <p role="alert" className={styles.warning} key={cartLineKey(item.line)}>{item.line.name} : {item.issue}</p>)}
       {limitsExceeded ? <p className={styles.warning} role="alert">Une commande est limitée à 50 articles distincts et 20 boutiques. Réduisez votre sélection dans le panier.</p> : null}
