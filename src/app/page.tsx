@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
 
-import { PREMIERS_PRODUITS } from '@/app/api/rayon-produits/route'
 import { BannerStage } from '@/components/home/BannerStage'
 import { getBanners } from '@/lib/banners'
 import { BrandRail } from '@/components/home/BrandRail'
@@ -15,6 +14,7 @@ import { ShowroomBand } from '@/components/home/ShowroomBand'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { COUNTER_TOUR } from '@/constants/home'
 import { lireAccueil, lireNavigation, lirePointsVenteOuVide, lireListe } from '@/lib/catalogue-en-direct'
+import { PREMIERS_PRODUITS } from '@/lib/rayon-produits'
 import {
   colonnesRecentes,
   panneauxHero,

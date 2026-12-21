@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { CatalogueIndisponible, lireListe } from '@/lib/catalogue-en-direct'
+import { PREMIERS_PRODUITS } from '@/lib/rayon-produits'
 import type { CarteProduit } from '@/types/catalogue'
 
 /**
@@ -19,9 +20,6 @@ import type { CarteProduit } from '@/types/catalogue'
  * c'est la meme reponse pour tout le monde. Le quota par adresse du backend
  * n'a rien a compter ici (voir `Payeur`).
  */
-
-/** Huit : deux rangees pleines a quatre colonnes, une a deux sur un telephone. */
-export const PREMIERS_PRODUITS = 8
 
 export interface ProduitsDuRayon {
   readonly rayon: string
