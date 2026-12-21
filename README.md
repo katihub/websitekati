@@ -63,6 +63,11 @@ Pour une exécution manuelle, configurez
 service et le secret restent privés côté serveur. Les mises à jour de la source
 peuvent prendre plusieurs minutes à apparaître dans les produits traités.
 
+Pour le catalogue Meta/Facebook, configurez l'URL de flux
+`https://www.katimarket.com/feeds/meta-catalog.xml` dans Commerce Manager. Ce flux
+RSS/XML est actualisé toutes les heures et ne contient que les offres avec prix,
+photo HTTPS et état reconnu.
+
 ## Développer
 
 Il faut Node.js 20.9 ou plus récent.
