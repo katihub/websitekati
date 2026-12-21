@@ -65,6 +65,46 @@ export default async function ProduitMarketplacePage({ params, searchParams }: {
     if (adresse && adresse !== slug) permanentRedirect(`/marketplace/produits/${encodeURIComponent(adresse)}?boutique=${encodeURIComponent(preferredShop)}`)
   }
   const produit = await chargerProduit(slug)
+  const offreChoisie = produit.offres.find(offer =>
+    offer.boutique.slug === preferredShop
+    && offer.disponible > 0
+    && offer.prixFcfa !== null,
+  ) ?? produit.offres.find(offer => offer.disponible > 0 && offer.prixFcfa !== null) ?? produit.offres[0]
+  const urlProduit = new URL(
+    `/marketplace/produits/${encodeURIComponent(produit.slug)}`,
+    'https://www.katimarket.com',
+  ).toString()
+  const offreStructuree = produit.offres
+    .filter(offer => offer.prixFcfa !== null && offer.prixFcfa > 0 && !offer.devisUniquement)
+    .map(offer => ({
+      '@type': 'Offer',
+      identifier: offer.id,
+      url: `${urlProduit}?boutique=${encodeURIComponent(offer.boutique.slug)}`,
+      priceCurrency: 'XAF',
+      price: offer.prixFcfa,
+      availability: offer.disponible > 0
+        && offer.statutStock !== 'rupture'
+        && offer.statutStock !== 'reapprovisionnement'
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+      seller: { '@type': 'Organization', name: offer.boutique.nom },
+    }))
+  const donneesStructurees = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    '@id': urlProduit,
+    name: produit.nom,
+    description: produit.metaDescription || produit.description || produit.nom,
+    sku: offreChoisie?.id ?? produit.id,
+    ...(produit.marque ? { brand: { '@type': 'Brand', name: produit.marque } } : {}),
+    ...(produit.images?.length ? {
+      image: produit.images
+        .map(image => image.url)
+        .filter(image => image.startsWith('https://')),
+    } : {}),
+    ...(offreStructuree.length ? { offers: offreStructuree } : {}),
+  }
+  const jsonLd = JSON.stringify(donneesStructurees).replace(/</g, '\\u003c')
   let accessoires: OffreMarketplace[] = []
   const accessoryQuery = buildAccessoryRecommendationQuery(produit.categorieDetail?.id ? [produit.categorieDetail.id] : [], [slug])
   if (accessoryQuery) {
@@ -80,5 +120,21 @@ export default async function ProduitMarketplacePage({ params, searchParams }: {
     const data = await lireOffresMarketplace({ boutique, taille: 24 })
     return [boutique, data.offres.filter(offer => offer.produit.slug !== slug)] as const
   }))
-  return <MarketplaceProductDetail key={`${slug}:${preferredShop ?? ''}`} product={produit} preferredShop={preferredShop} recommendations={Object.fromEntries(results)} accessories={accessoires} />
+  return <>
+    {offreChoisie?.prixFcfa !== null && offreChoisie?.prixFcfa !== undefined ? <>
+      <meta property="product:retailer_item_id" content={offreChoisie.id} />
+      <meta property="product:price:amount" content={String(offreChoisie.prixFcfa)} />
+      <meta property="product:price:currency" content="XAF" />
+      <meta
+        property="product:availability"
+        content={offreChoisie.disponible > 0
+          && offreChoisie.statutStock !== 'rupture'
+          && offreChoisie.statutStock !== 'reapprovisionnement'
+          ? 'in stock'
+          : 'out of stock'}
+      />
+    </> : null}
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+    <MarketplaceProductDetail key={`${slug}:${preferredShop ?? ''}`} product={produit} preferredShop={preferredShop} recommendations={Object.fromEntries(results)} accessories={accessoires} />
+  </>
 }

@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { cartLineKey, useCart } from '@/lib/cart'
 import { DESCRIPTION_MODE, LIBELLE_MODE } from '@/lib/modes-livraison'
@@ -105,6 +105,20 @@ export function MarketplaceProductDetail({ product: item, recommendations = {}, 
   const cart = useCart()
   const router = useRouter()
   const selected = item.offres.find(offer => offer.id === offerId) ?? item.offres[0]
+  const viewedOfferId = useRef<string | null>(null)
+  useEffect(() => {
+    if (!selected || selected.prixFcfa === null || selected.devisUniquement || viewedOfferId.current === selected.id) return
+    const fbq = window.fbq
+    if (!fbq) return
+    viewedOfferId.current = selected.id
+    fbq('track', 'ViewContent', {
+      content_ids: [selected.id],
+      content_type: 'product',
+      content_name: item.nom,
+      value: selected.prixFcfa,
+      currency: 'XAF',
+    })
+  }, [item.nom, selected])
   // Le MOQ est un plancher ; sans suivi de stock, seul le plafond de 99 (ou le MOQ s'il est plus haut) borne.
   const minimum = minimumDe(selected)
   const maximum = Math.min(selected?.disponible ?? 0, selected?.quantiteMaximale ?? Number.POSITIVE_INFINITY, Math.max(99, minimum))
@@ -156,12 +170,26 @@ export function MarketplaceProductDetail({ product: item, recommendations = {}, 
     const ligne = ligneChoisie()
     if (!ligne || !selected) return
     cart.add(ligne, quantity)
+    window.fbq?.('track', 'AddToCart', {
+      content_ids: [selected.id],
+      content_type: 'product',
+      content_name: item.nom,
+      value: ligne.price * quantity,
+      currency: 'XAF',
+    })
     setNotice(en ? `${quantity} item(s) added to your cart from ${villeDe(selected.boutique)}.` : `${quantity} article(s) ajouté(s) au panier, depuis ${villeDe(selected.boutique)}.`)
   }
 
   function addAccessory(offer: OffreMarketplace) {
     if (offer.devisUniquement || offer.prixFcfa === null || offer.disponible <= 0 || !offer.modesLivraison?.length || !offer.boutique.id) return
     cart.add({ slug: offer.produit.slug, name: offer.titre ?? offer.produit.nom, price: offer.prixFcfa, image: offer.produit.images?.[0]?.url ?? null, offerId: offer.id, boutiqueId: offer.boutique.id, boutiqueNom: offer.boutique.nom, modesLivraison: offer.modesLivraison as never, villesLivraison: offer.villesLivraison ?? [], quantiteMinimale: offer.quantiteMinimale ?? 1, quantiteMaximale: offer.quantiteMaximale, disponible: offer.disponible })
+    window.fbq?.('track', 'AddToCart', {
+      content_ids: [offer.id],
+      content_type: 'product',
+      content_name: offer.produit.nom,
+      value: offer.prixFcfa,
+      currency: 'XAF',
+    })
     setNotice(en ? `${offer.produit.nom} added to your cart.` : `${offer.produit.nom} ajouté au panier.`)
   }
 
