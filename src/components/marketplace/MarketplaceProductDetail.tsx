@@ -22,6 +22,7 @@ import { libelleDelaiMarketplace } from '@/lib/marketplace-delivery'
 import { productCardSpecs } from '@/lib/product-card-specs'
 import { useMarketplaceLanguage } from '@/lib/language'
 import { photosPourVariante } from '@/lib/variantes-produit'
+import { envoyerAjoutPanierMeta } from '@/lib/meta-conversions-client'
 export type { MarketplaceProduct }
 
 const money = (value: number) => `${new Intl.NumberFormat('fr-FR').format(value)} FCFA`
@@ -170,12 +171,10 @@ export function MarketplaceProductDetail({ product: item, recommendations = {}, 
     const ligne = ligneChoisie()
     if (!ligne || !selected) return
     cart.add(ligne, quantity)
-    window.fbq?.('track', 'AddToCart', {
-      content_ids: [selected.id],
-      content_type: 'product',
-      content_name: item.nom,
+    envoyerAjoutPanierMeta({
+      offerId: selected.id,
+      name: ligne.name,
       value: ligne.price * quantity,
-      currency: 'XAF',
     })
     setNotice(en ? `${quantity} item(s) added to your cart from ${villeDe(selected.boutique)}.` : `${quantity} article(s) ajouté(s) au panier, depuis ${villeDe(selected.boutique)}.`)
   }
@@ -183,12 +182,10 @@ export function MarketplaceProductDetail({ product: item, recommendations = {}, 
   function addAccessory(offer: OffreMarketplace) {
     if (offer.devisUniquement || offer.prixFcfa === null || offer.disponible <= 0 || !offer.modesLivraison?.length || !offer.boutique.id) return
     cart.add({ slug: offer.produit.slug, name: offer.titre ?? offer.produit.nom, price: offer.prixFcfa, image: offer.produit.images?.[0]?.url ?? null, offerId: offer.id, boutiqueId: offer.boutique.id, boutiqueNom: offer.boutique.nom, modesLivraison: offer.modesLivraison as never, villesLivraison: offer.villesLivraison ?? [], quantiteMinimale: offer.quantiteMinimale ?? 1, quantiteMaximale: offer.quantiteMaximale, disponible: offer.disponible })
-    window.fbq?.('track', 'AddToCart', {
-      content_ids: [offer.id],
-      content_type: 'product',
-      content_name: offer.produit.nom,
+    envoyerAjoutPanierMeta({
+      offerId: offer.id,
+      name: offer.titre ?? offer.produit.nom,
       value: offer.prixFcfa,
-      currency: 'XAF',
     })
     setNotice(en ? `${offer.produit.nom} added to your cart.` : `${offer.produit.nom} ajouté au panier.`)
   }
