@@ -1,5 +1,5 @@
 import type { CartLine } from './cart'
-import type { DeliveryMode } from './modes-livraison'
+import { MODES_LIVRAISON, type DeliveryMode } from './modes-livraison.ts'
 
 export type { DeliveryMode } from './modes-livraison'
 export interface LiveOffer {
@@ -66,7 +66,9 @@ export function groupDeliveries(checked: CheckedLine[]): DeliveryGroup[] {
   return [...groups.values()]
 }
 export function modesLivraisonDisponibles(modes: readonly DeliveryMode[], livraisonBoutiqueActive: boolean): DeliveryMode[] {
-  return livraisonBoutiqueActive ? [...modes] : modes.filter(mode => mode !== 'vendeur')
+  const disponibles = new Set([...modes, ...MODES_LIVRAISON])
+  if (!livraisonBoutiqueActive) disponibles.delete('vendeur')
+  return [...disponibles]
 }
 /** Les lignes d'une boutique sont toutes livrables a domicile dans cette ville. */
 export function livrableDans(group: DeliveryGroup, ville: string): boolean {

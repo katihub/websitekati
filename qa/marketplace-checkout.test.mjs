@@ -14,6 +14,7 @@ const tousModes = ['katihub', 'vendeur', 'retrait', 'agence']
 assert.deepEqual(groupDeliveries(checkLines([line], [{ ...product, offres: [{ ...offer, modesLivraison: tousModes }] }]))[0].modes, tousModes)
 assert.deepEqual(modesLivraisonDisponibles(tousModes, false), ['katihub', 'retrait', 'agence'])
 assert.deepEqual(modesLivraisonDisponibles(tousModes, true), tousModes)
+assert.deepEqual(modesLivraisonDisponibles(['vendeur'], false), ['katihub', 'retrait', 'agence'])
 const second = { ...offer, id: 'offre-b', modesLivraison: ['katihub'], villesLivraison: ['douala'] }
 const both = checkLines([line, { ...line, offerId: 'offre-b' }], [{ ...product, offres: [offer, second] }])
 const groupe = groupDeliveries(both)[0]

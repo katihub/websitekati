@@ -85,7 +85,7 @@ export function ReglementCommande({ produitsFcfa, options, disponibleKati, choix
       <legend>Comment voulez-vous payer ?</legend>
       <label><input type="radio" name="mode-paiement" disabled={completImpose} checked={!completImpose && choix.mode === 'acompte'} onChange={() => onChange({ ...choix, mode: 'acompte' })}/><span><b>Une avance maintenant</b><small>Vous choisissez le montant ; le reste et les frais de livraison se règlent à la livraison.</small></span></label>
       <label><input type="radio" name="mode-paiement" checked={completImpose || choix.mode === 'complet'} onChange={() => onChange({ ...choix, mode: 'complet' })}/><span><b>Tout payer maintenant</b><small>Rien à régler au livreur.</small></span></label>
-      {options?.paiementApresCommandeActif ? <label><input type="radio" name="mode-paiement" disabled={completImpose} checked={!completImpose && choix.mode === 'livraison'} onChange={() => onChange({ ...choix, mode: 'livraison' })}/><span><b>Paiement à la livraison</b><small>Payez le montant de votre commande à la remise du colis, en espèces ou par Mobile Money selon les moyens proposés par la boutique. Aucun paiement en ligne n’est demandé avant la livraison.</small></span></label> : null}
+      {options?.paiementApresCommandeActif ? <label><input type="radio" name="mode-paiement" disabled={completImpose} checked={!completImpose && choix.mode === 'livraison'} onChange={() => onChange({ ...choix, mode: 'livraison' })}/><span><b>Paiement à la livraison</b></span></label> : null}
       {completImpose ? <p className={styles.note} data-testid="complet-impose">L’expédition en agence se paie en totalité à la commande : rien n’est encaissé à l’agence.</p> : null}
     </fieldset>
 

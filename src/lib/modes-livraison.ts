@@ -17,7 +17,7 @@ export const MODES_LIVRAISON: readonly DeliveryMode[] = ['katihub', 'vendeur', '
 export const LIBELLE_MODE: Readonly<Record<DeliveryMode, string>> = {
   katihub: 'Kati Express',
   vendeur: 'Livraison par la boutique',
-  retrait: 'Retrait à la boutique',
+  retrait: 'Retrait en magasin',
   agence: 'Expédition en agence',
 }
 

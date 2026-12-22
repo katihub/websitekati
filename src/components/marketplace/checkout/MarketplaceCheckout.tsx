@@ -319,7 +319,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
           {deliveryMode(group) === 'agence' ? <>
             <label className={styles.noteAgence}>Agence de voyage choisie<textarea required minLength={3} maxLength={500} rows={2} value={notesAgence[group.id] ?? ''} placeholder="Ex. Général Express, gare routière centrale" data-testid={`note-agence-${group.id}`} onChange={event => setNotesAgence({ ...notesAgence, [group.id]: event.target.value })}/></label>
           </> : null}
-          {tarifs && group.modes.length && group.modes.every(mode => feeFor(group, mode).fee === null) ? <p className={styles.warning}>Cette boutique ne livre pas encore à {ville}.</p> : null}</fieldset>
+          </fieldset>
         </div>) : null}
       </section>
 
