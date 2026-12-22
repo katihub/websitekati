@@ -2,6 +2,7 @@ import type { CartLine } from './cart'
 import { MODES_LIVRAISON, type DeliveryMode } from './modes-livraison.ts'
 
 export type { DeliveryMode } from './modes-livraison'
+export type ClassificationProduitLivraison = 'leger' | 'lourd' | 'volumineux'
 export interface LiveOffer {
   id: string
   titre: string | null
@@ -15,9 +16,18 @@ export interface LiveOffer {
   /** `adresseRetrait` : ou le client retire sa commande, si la boutique propose le retrait. */
   boutique: { id: string; nom: string; slug: string; ville?: string | null; adresseRetrait?: string | null }
 }
-export interface LiveProduct { nom: string; slug: string; categorieId?: string | null; offres: LiveOffer[] }
-export interface CheckedLine { line: CartLine; offer: LiveOffer | null; issue: string | null; categorieId: string | null }
+export interface LiveProduct { nom: string; slug: string; categorieId?: string | null; classificationLivraison?: ClassificationProduitLivraison; offres: LiveOffer[] }
+export interface CheckedLine { line: CartLine; offer: LiveOffer | null; issue: string | null; categorieId: string | null; classificationLivraison: ClassificationProduitLivraison }
 export interface DeliveryGroup { id: string; name: string; lines: CheckedLine[]; modes: DeliveryMode[]; ville: string | null; adresseRetrait: string | null }
+export interface TarifLivraisonCalcul {
+  quartierId: string
+  mode: DeliveryMode
+  montantFcfa: number
+  classification?: ClassificationProduitLivraison
+  natureTarif?: 'fixe' | 'pourcentage'
+  pourcentageBps?: number
+  gratuitDesFcfa: number | null
+}
 export interface TarifAgenceTrajet {
   villeDepartId: string
   villeArriveeId: string
@@ -50,7 +60,13 @@ export function checkLines(lines: readonly CartLine[], products: LiveProduct[]):
       : offer.quantiteMaximale != null && line.qty > offer.quantiteMaximale ? `Maximum de commande : ${offer.quantiteMaximale} unités. Ajustez la quantité.`
       : offer.disponible < line.qty ? `Stock disponible : ${offer.disponible} unité(s). Ajustez la quantité.`
       : null
-    return { line, offer, issue, categorieId: bySlug.get(line.slug)?.categorieId ?? null }
+    return {
+      line,
+      offer,
+      issue,
+      categorieId: bySlug.get(line.slug)?.categorieId ?? null,
+      classificationLivraison: bySlug.get(line.slug)?.classificationLivraison ?? 'leger',
+    }
   })
 }
 export function groupDeliveries(checked: CheckedLine[]): DeliveryGroup[] {
@@ -69,6 +85,31 @@ export function modesLivraisonDisponibles(modes: readonly DeliveryMode[], livrai
   const disponibles = new Set([...modes, ...MODES_LIVRAISON])
   if (!livraisonBoutiqueActive) disponibles.delete('vendeur')
   return [...disponibles]
+}
+
+export function fraisBoutiqueParClassification(
+  tarifs: readonly TarifLivraisonCalcul[],
+  quartierId: string,
+  mode: DeliveryMode,
+  lignes: readonly { classificationLivraison: ClassificationProduitLivraison; line: { price: number; qty: number } }[],
+): number | null {
+  if (mode === 'retrait') return 0
+  if (!['katihub', 'vendeur'].includes(mode)) return null
+  const totaux = new Map<ClassificationProduitLivraison, number>()
+  for (const ligne of lignes) {
+    totaux.set(ligne.classificationLivraison, (totaux.get(ligne.classificationLivraison) ?? 0) + ligne.line.price * ligne.line.qty)
+  }
+  let total = 0
+  for (const [classification, produitsFcfa] of totaux) {
+    const tarif = tarifs.find((candidate) =>
+      candidate.mode === mode && candidate.quartierId === quartierId && (candidate.classification ?? 'leger') === classification)
+    if (!tarif) return null
+    if (tarif.gratuitDesFcfa !== null && produitsFcfa >= tarif.gratuitDesFcfa) continue
+    total += tarif.natureTarif === 'pourcentage'
+      ? Math.ceil((produitsFcfa * (tarif.pourcentageBps ?? 0)) / 10_000)
+      : tarif.montantFcfa
+  }
+  return total
 }
 /** Les lignes d'une boutique sont toutes livrables a domicile dans cette ville. */
 export function livrableDans(group: DeliveryGroup, ville: string): boolean {

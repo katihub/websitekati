@@ -10,7 +10,7 @@ import { avecRetour, useIci } from '@/lib/retour'
 import { useAccount, normalisePhone } from '@/lib/account'
 import { enregistrerAdresse, libelleAdresse, useCarnetAdresses } from '@/lib/carnet-adresses'
 import { quartiersDe, trierNomsLocalites, useLocalites } from '@/lib/localites'
-import { avanceGlobaleFcfa, checkedTotal, estimatedDeposit, fraisAgencePourTrajet, groupDeliveries, livrableDans, modesLivraisonDisponibles, type DeliveryGroup, type MarketplaceOrder } from '@/lib/marketplace-checkout'
+import { avanceGlobaleFcfa, checkedTotal, estimatedDeposit, fraisAgencePourTrajet, fraisBoutiqueParClassification, groupDeliveries, livrableDans, modesLivraisonDisponibles, type DeliveryGroup, type MarketplaceOrder } from '@/lib/marketplace-checkout'
 import { DESCRIPTION_MODE, LIBELLE_MODE, livraisonADomicile, type DeliveryMode } from '@/lib/modes-livraison'
 import { usePolitiqueKati } from '@/lib/kati'
 import { estimerReglement, montantAssurance } from '@/lib/reglement'
@@ -21,7 +21,7 @@ import { ReglementCommande, useDisponibleKati, useOptionsServices, type ChoixReg
 import { ShopIcon } from '../ShopIcon'
 import { CheckoutHeading, ProductThumb, Summary, TrustStrip, money } from './CheckoutUi'
 import { useCheckedCart } from './useCheckedCart'
-import { fraisBoutique, useTarifsLivraison } from './useTarifsLivraison'
+import { useTarifsLivraison } from './useTarifsLivraison'
 import styles from './checkout.module.css'
 import { useMarketplaceLanguage } from '@/lib/language'
 import { buildAccessoryRecommendationQuery } from '@/lib/marketplace-accessories'
@@ -115,10 +115,10 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
       const trajet = fraisAgencePourTrajet(tarifsAgence, group.ville, ville, groupTotal(group))
       return trajet ? { fee: trajet.fraisFcfa, raison: '' } : { fee: null, raison: `aucun tarif actif de ${group.ville} vers ${ville}` }
     }
-    if (livraisonADomicile(mode) && !livrableDans(group, ville)) return { fee: null, raison: `non proposée à ${ville}` }
+    if (mode === 'vendeur' && !livrableDans(group, ville)) return { fee: null, raison: `non proposée à ${ville}` }
     if (livraisonADomicile(mode) && !quartierId) return { fee: null, raison: 'choisissez un quartier avec un tarif' }
     if (!tarifs) return { fee: null, raison: '…' }
-    const fee = fraisBoutique(tarifs, quartierId, mode, groupTotal(group))
+    const fee = fraisBoutiqueParClassification(tarifs, quartierId, mode, group.lines)
     return { fee, raison: fee === null ? `non proposée dans ${adresse.quartier || 'ce quartier'}` : '' }
   }
   function agencyDescription(group: DeliveryGroup) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { acompteProduitsDepuisAvanceGlobale, avanceGlobaleFcfa, checkLines, groupDeliveries, livrableDans, estimatedDeposit, checkedTotal, fraisAgencePourTrajet, modesLivraisonDisponibles } from '../src/lib/marketplace-checkout.ts'
+import { acompteProduitsDepuisAvanceGlobale, avanceGlobaleFcfa, checkLines, fraisBoutiqueParClassification, groupDeliveries, livrableDans, estimatedDeposit, checkedTotal, fraisAgencePourTrajet, modesLivraisonDisponibles } from '../src/lib/marketplace-checkout.ts'
 
 const line = { slug: 'telephone', name: 'Téléphone', price: 10000, qty: 2, offerId: 'offre-a', boutiqueId: 'boutique-a' }
 const offer = { id: 'offre-a', titre: 'Téléphone', prixFcfa: 12000, disponible: 3, modesLivraison: ['vendeur', 'katihub'], villesLivraison: ['Douala', 'Yaoundé'], boutique: { id: 'boutique-a', nom: 'Boutique A', slug: 'boutique-a' } }
@@ -15,6 +15,11 @@ assert.deepEqual(groupDeliveries(checkLines([line], [{ ...product, offres: [{ ..
 assert.deepEqual(modesLivraisonDisponibles(tousModes, false), ['katihub', 'retrait', 'agence'])
 assert.deepEqual(modesLivraisonDisponibles(tousModes, true), tousModes)
 assert.deepEqual(modesLivraisonDisponibles(['vendeur'], false), ['katihub', 'retrait', 'agence'])
+assert.equal(fraisBoutiqueParClassification([
+  { quartierId: 'akwa', mode: 'katihub', montantFcfa: 0, classification: 'lourd', natureTarif: 'pourcentage', pourcentageBps: 500, gratuitDesFcfa: null },
+], 'akwa', 'katihub', [
+  { classificationLivraison: 'lourd', line: { price: 100000, qty: 1 } },
+]), 5000)
 const second = { ...offer, id: 'offre-b', modesLivraison: ['katihub'], villesLivraison: ['douala'] }
 const both = checkLines([line, { ...line, offerId: 'offre-b' }], [{ ...product, offres: [offer, second] }])
 const groupe = groupDeliveries(both)[0]
