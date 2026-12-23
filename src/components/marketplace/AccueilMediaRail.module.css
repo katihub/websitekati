@@ -57,7 +57,7 @@
 
 .card[data-tonalite="light"] .copy {
   color: #061f4f;
-  background: linear-gradient(90deg, #fffffff5 0%, #ffffffc7 70%, transparent);
+  background: transparent;
 }
 
 .card[data-tonalite="orange"] .copy {

@@ -156,38 +156,6 @@ const PROMOS_KATIMARKET: PublishedBanner[] = [
   },
 ]
 const ORDRE_PROMOS_ACCUEIL = ['katihub-alimentation', 'katihub-beaute', 'katihub-bricolage', 'katihub-mode', 'katihub-electromenager', 'katihub-electronique', 'katihub-informatique', 'katihub-bien-etre', 'katihub-energie', 'katihub-securite'] as const
-const MEDIAS_ACCUEIL_PAR_DEFAUT: PublishedBanner[] = [
-  {
-    ...PROMOS_KATIMARKET[5]!,
-    id: 'media-accueil-electronique',
-    emplacement: 'media_accueil',
-  },
-  {
-    ...PROMOS_KATIMARKET[3]!,
-    id: 'media-accueil-mode',
-    emplacement: 'media_accueil',
-  },
-  {
-    ...PROMOS_KATIMARKET[4]!,
-    id: 'media-accueil-electromenager',
-    emplacement: 'media_accueil',
-  },
-  {
-    ...PROMOS_KATIMARKET[0]!,
-    id: 'media-accueil-alimentation',
-    emplacement: 'media_accueil',
-  },
-  {
-    ...PROMOS_KATIMARKET[1]!,
-    id: 'media-accueil-beaute',
-    emplacement: 'media_accueil',
-  },
-  {
-    ...PROMOS_KATIMARKET[2]!,
-    id: 'media-accueil-bricolage',
-    emplacement: 'media_accueil',
-  },
-]
 function SectionHead({ title, href, label = <MarketplaceText id="viewAll" /> }: { title: ReactNode; href: string; label?: ReactNode }) {
   return <header className={styles.sectionHead}><h2>{title}</h2><Link href={href}>{label}<span>→</span></Link></header>
 }
@@ -225,7 +193,7 @@ export async function MarketplaceHome() {
       .filter((promo): promo is PublishedBanner => promo !== undefined)
       .filter((promo) => !bannieres.promos.some((publiee) => String(publiee.id) === String(promo.id))),
   ]
-  const mediasAccueil = bannieres.mediasAccueil.length ? bannieres.mediasAccueil : MEDIAS_ACCUEIL_PAR_DEFAUT
+  const mediasAccueil = bannieres.mediasAccueil
   return <div className={styles.page}>
     <div className={`${styles.shell} ${styles.commerceGrid}`}>
       <MarketplaceCategoryMenu rayons={rayonsMenu} />
