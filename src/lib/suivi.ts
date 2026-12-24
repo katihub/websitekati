@@ -50,6 +50,16 @@ export function jetonMemorise(reference: string): string | null {
   return lire()[reference.toUpperCase()] ?? null
 }
 
+export function oublierSuivi(reference: string): void {
+  try {
+    const jetons = lire()
+    delete jetons[reference.toUpperCase()]
+    window.localStorage.setItem(CLE, JSON.stringify(jetons))
+  } catch {
+    /* Le compte rattache la commande ; le jeton n'est plus necessaire. */
+  }
+}
+
 /**
  * Le jeton de la page : celui de l'adresse s'il y en a un — il est alors garde
  * pour la suite —, sinon celui que ce navigateur a garde.

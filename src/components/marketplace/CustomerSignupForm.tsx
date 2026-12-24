@@ -63,15 +63,30 @@ export function CustomerSignupForm() {
     try {
       const client = supabase()
       if (client) {
-        const { data: auth, error: authError } = await client.auth.signUp({ email, password, options: { data: { full_name: name, phone, city } } })
+        let avertissementVerification = ''
+        const { data: auth, error: authError } = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { full_name: name, phone, city },
+            ...(retour ? { emailRedirectTo: `${window.location.origin}${retour}` } : {}),
+          },
+        })
         if (authError) throw authError
         if (auth.user?.identities?.length === 0) throw new Error(en ? 'This address may already be in use. Try signing in.' : 'Cette adresse est peut-être déjà utilisée. Essayez de vous connecter.')
         if (auth.session) {
           await enregistrerFiche({ nom: name, telephone: phone, ville: city })
-          await envoyerVerificationCourriel().catch(() => undefined)
+          try {
+            await envoyerVerificationCourriel()
+          } catch (cause) {
+            const detail = cause instanceof Error ? cause.message : (en ? 'Unknown sending error.' : 'Erreur d’envoi inconnue.')
+            avertissementVerification = en
+              ? ` The KATI verification email could not be sent (${detail}). You can request it again from the verification banner.`
+              : ` L’e-mail de vérification KATI n’a pas pu être envoyé (${detail}). Vous pourrez le redemander depuis la bannière de vérification.`
+          }
         }
         const parrainage = await parrainer(code, Boolean(auth.session))
-        setSuccess(`${auth.session ? (en ? 'Your account is ready. Confirm your email to unlock your KATI.' : 'Votre compte est prêt. Confirmez votre adresse e-mail pour débloquer vos KATI.') : (en ? 'Check your inbox to confirm your account.' : 'Vérifiez votre boîte e-mail pour confirmer votre compte.')}${parrainage}`)
+        setSuccess(`${auth.session ? (en ? 'Your account is ready. Confirm your email to unlock your KATI.' : 'Votre compte est prêt. Confirmez votre adresse e-mail pour débloquer vos KATI.') : (en ? 'Check your inbox to confirm your account.' : 'Vérifiez votre boîte e-mail pour confirmer votre compte.')}${avertissementVerification}${parrainage}`)
       } else if (connexionLocaleActive) {
         await seConnecterLocalement(email, password)
         await enregistrerFiche({ nom: name, telephone: phone, ville: city })

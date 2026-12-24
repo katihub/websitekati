@@ -129,7 +129,7 @@ export function MarketplacePreview({ product }: { product?: MarketplaceProduct }
         rating: 'Nouveau',
         sales: libelleStatutStock(offre.statutStock),
         price: offre.prixFcfa,
-        delivery: offre.modesLivraison.includes('katihub') ? 'Kati Express' : offre.modesLivraison.includes('retrait') && !offre.modesLivraison.includes('vendeur') ? 'Retrait en boutique' : 'Livraison vendeur',
+        delivery: offre.modesLivraison.includes('katihub') ? 'Livraison à domicile par Kati Express' : offre.modesLivraison.includes('retrait') && !offre.modesLivraison.includes('vendeur') ? 'Retrait en boutique' : 'Livraison vendeur',
         window: libelleDelaiMarketplace(offre.delaiMaxJours),
         recommended: index === 0,
       }])

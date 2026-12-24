@@ -11,7 +11,7 @@ import { trierNomsLocalites, useLocalites } from '@/lib/localites'
 import { LIBELLE_MODE, livraisonADomicile, type DeliveryMode } from '@/lib/modes-livraison'
 import { memoriserSuivi, useJetonSuivi } from '@/lib/suivi'
 import { useMarketplaceLanguage } from '@/lib/language'
-import { fraisAgencePourTrajet } from '@/lib/marketplace-checkout'
+import { trajetAgenceDisponible } from '@/lib/marketplace-checkout'
 import { useTarifsLivraison } from '@/components/marketplace/checkout/useTarifsLivraison'
 
 /**
@@ -84,7 +84,7 @@ export function DetailDevis({ reference, sansCompte = false, jetonUrl }: { refer
   const enAgence = choisies.some((p) => modeDe(p) === 'agence')
   const ville = villes.includes(adresse.ville) ? adresse.ville : villes[0] ?? ''
   const villeLocalite = localites.find(localite => localite.ville.toLocaleLowerCase('fr') === ville.toLocaleLowerCase('fr')) ?? null
-  const trajetDe = (partie: PartieDevis) => fraisAgencePourTrajet(tarifsAgence ?? [], partie.boutique.ville, ville, partie.totalFcfa)
+  const trajetDe = (partie: PartieDevis) => trajetAgenceDisponible(tarifsAgence ?? [], partie.boutique.ville, ville)
   const totalRetenu = choisies.reduce((s, p) => s + p.totalFcfa, 0)
 
   if (connexion) {
@@ -215,7 +215,7 @@ export function DetailDevis({ reference, sansCompte = false, jetonUrl }: { refer
           </select>
           {modeDe(partie) === 'agence' && choisies.some((p) => p.id === partie.id) ? <label className="w-full text-small font-semibold">Agence de voyage choisie
             <input value={notesAgence[partie.id] ?? ''} onChange={(event) => setNotesAgence({ ...notesAgence, [partie.id]: event.currentTarget.value })} maxLength={500} className="mt-1 block min-h-11 w-full rounded-control border border-rule bg-surface px-3 text-small font-normal" placeholder="Ex. Général Express, gare de Bafoussam" />
-            <small className="mt-1 block font-normal text-ink-3">Départ verrouillé : {partie.boutique.ville ?? 'ville boutique indisponible'} · arrivée : {ville || 'à choisir'}{trajetDe(partie) ? ` · ${trajetDe(partie)!.tauxBps / 100} %` : ' · trajet indisponible'}</small>
+            <small className="mt-1 block font-normal text-ink-3">Départ verrouillé : {partie.boutique.ville ?? 'ville boutique indisponible'} · arrivée : {ville || 'à choisir'}{trajetDe(partie) ? '' : ' · trajet indisponible'}</small>
           </label> : null}
         </div>)}
       </fieldset>

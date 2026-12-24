@@ -77,7 +77,7 @@ function statutCommande(statut: string, en: boolean) {
 function modeLivraisonLibelle(mode: string, en: boolean) {
   if (!en) return LIBELLE_MODE[mode as DeliveryMode] ?? mode.replaceAll('_', ' ')
   const libelles: Partial<Record<DeliveryMode, string>> = {
-    katihub: 'Kati Express',
+    katihub: 'Livraison à domicile par Kati Express',
     vendeur: 'Shop delivery',
     retrait: 'Store pickup',
     agence: 'Agency shipping',

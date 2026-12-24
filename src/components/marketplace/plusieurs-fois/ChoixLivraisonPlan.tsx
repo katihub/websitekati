@@ -7,7 +7,7 @@ import { formatPrice } from '@/lib/format'
 import { quartiersDe, trierNomsLocalites, useLocalites } from '@/lib/localites'
 import { DESCRIPTION_MODE, LIBELLE_MODE, livraisonADomicile, type DeliveryMode } from '@/lib/modes-livraison'
 import type { PlanEchelonnement, VersementPrepare } from '@/lib/paiement-plusieurs-fois'
-import { fraisAgencePourTrajet } from '@/lib/marketplace-checkout'
+import { trajetAgenceDisponible } from '@/lib/marketplace-checkout'
 import { useTarifsLivraison } from '@/components/marketplace/checkout/useTarifsLivraison'
 
 const champ = 'min-h-11 rounded-control border border-rule bg-surface px-3 text-small text-ink'
@@ -36,7 +36,7 @@ export function ChoixLivraisonPlan({ plan, onPrepare }: { plan: PlanEchelonnemen
   const aDomicile = livraisonADomicile(mode)
   const villeLocalite = localites.find(localite => localite.ville.toLocaleLowerCase('fr') === villeChoisie.toLocaleLowerCase('fr')) ?? null
   const trajetAgence = mode === 'agence'
-    ? fraisAgencePourTrajet(tarifsAgence ?? [], plan.boutique.ville, villeChoisie, plan.totalProduitsFcfa)
+    ? trajetAgenceDisponible(tarifsAgence ?? [], plan.boutique.ville, villeChoisie)
     : null
 
   const corps = () => {

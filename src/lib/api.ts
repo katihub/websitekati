@@ -63,11 +63,12 @@ interface Options {
   /**
    * LA CLE D'UNE COMMANDE PASSEE SANS COMPTE, rendue a sa creation. Elle part
    * dans l'en-tete `X-Jeton-Suivi`, jamais dans l'URL de l'API : elle ouvre la
-   * commande, et une URL finit dans les journaux du serveur. Avec elle, la
-   * session n'est pas envoyee — cette commande n'appartient a aucun compte.
+   * commande, et une URL finit dans les journaux du serveur. Par defaut, elle
+   * implique un appel anonyme ; `anonyme: false` joint aussi la session pour
+   * rattacher une commande au compte.
    */
   jetonSuivi?: string
-  /** Sans l'en-tete d'identite : la commande sans compte refuse un appelant connecte. */
+  /** Force l'absence (ou l'envoi) de l'en-tete d'identite. */
   anonyme?: boolean
 }
 
@@ -107,7 +108,7 @@ export async function api<T>(chemin: string, options: Options = {}): Promise<T> 
     throw new ErreurApi(0, "Le service n'est pas configuré")
   }
 
-  const sansSession = options.anonyme || Boolean(options.jetonSuivi)
+  const sansSession = options.anonyme ?? Boolean(options.jetonSuivi)
   const formulaire = typeof FormData !== 'undefined' && options.corps instanceof FormData
   const corpsRequete: BodyInit | undefined = options.corps === undefined
     ? undefined

@@ -2,7 +2,7 @@ import type { CartLine } from './cart'
 import { MODES_LIVRAISON, type DeliveryMode } from './modes-livraison.ts'
 
 export type { DeliveryMode } from './modes-livraison'
-export type ClassificationProduitLivraison = 'leger' | 'lourd' | 'volumineux'
+export type ClassificationProduitLivraison = 'leger' | 'lourd' | 'volumineux' | 'sensible'
 export interface LiveOffer {
   id: string
   titre: string | null
@@ -33,6 +33,14 @@ export interface TarifAgenceTrajet {
   villeArriveeId: string
   villeDepart: string
   villeArrivee: string
+  classification?: ClassificationProduitLivraison
+  tauxBps: number
+  minimumFcfa: number
+}
+export interface FraisAgenceClassification {
+  classification: ClassificationProduitLivraison
+  produitsFcfa: number
+  fraisFcfa: number
   tauxBps: number
   minimumFcfa: number
 }
@@ -40,8 +48,7 @@ export interface FraisAgenceTrajet {
   fraisFcfa: number
   villeDepartId: string
   villeArriveeId: string
-  tauxBps: number
-  minimumFcfa: number
+  tarifsParClassification: readonly FraisAgenceClassification[]
 }
 export interface MarketplaceOrder {
   reference: string; statut: string; totalFermeTtc: number; fraisLivraison: number
@@ -143,19 +150,52 @@ export function fraisAgencePourTrajet(
   tarifs: readonly TarifAgenceTrajet[],
   villeDepart: string | null,
   villeArrivee: string,
-  totalProduitsFcfa: number,
+  lignes: readonly { classificationLivraison: ClassificationProduitLivraison; produitsFcfa: number }[],
 ): FraisAgenceTrajet | null {
   const depart = villeDepart?.trim().toLocaleLowerCase('fr')
   const arrivee = villeArrivee.trim().toLocaleLowerCase('fr')
-  if (!depart || !arrivee || !Number.isSafeInteger(totalProduitsFcfa) || totalProduitsFcfa <= 0) return null
+  if (!depart || !arrivee || !lignes.length) return null
+  const totaux = new Map<ClassificationProduitLivraison, number>()
+  for (const ligne of lignes) {
+    if (!Number.isSafeInteger(ligne.produitsFcfa) || ligne.produitsFcfa <= 0) return null
+    const total = (totaux.get(ligne.classificationLivraison) ?? 0) + ligne.produitsFcfa
+    if (!Number.isSafeInteger(total)) return null
+    totaux.set(ligne.classificationLivraison, total)
+  }
+  const route = tarifs.find(candidate =>
+    candidate.villeDepart.toLocaleLowerCase('fr') === depart
+    && candidate.villeArrivee.toLocaleLowerCase('fr') === arrivee)
+  if (!route) return null
+  const tarifsParClassification: FraisAgenceClassification[] = []
+  for (const [classification, produitsFcfa] of totaux) {
+    const tarif = tarifs.find(candidate =>
+      candidate.villeDepartId === route.villeDepartId
+      && candidate.villeArriveeId === route.villeArriveeId
+      && (candidate.classification ?? 'leger') === classification)
+    if (!tarif) return null
+    tarifsParClassification.push({
+      classification,
+      produitsFcfa,
+      tauxBps: tarif.tauxBps,
+      minimumFcfa: tarif.minimumFcfa,
+      fraisFcfa: Math.max(Math.ceil((produitsFcfa * tarif.tauxBps) / 10_000), tarif.minimumFcfa),
+    })
+  }
+  const fraisFcfa = tarifsParClassification.reduce((sum, tarif) => sum + tarif.fraisFcfa, 0)
+  if (!Number.isSafeInteger(fraisFcfa)) return null
+  return { fraisFcfa, villeDepartId: route.villeDepartId, villeArriveeId: route.villeArriveeId, tarifsParClassification }
+}
+
+export function trajetAgenceDisponible(
+  tarifs: readonly TarifAgenceTrajet[],
+  villeDepart: string | null,
+  villeArrivee: string,
+): Pick<TarifAgenceTrajet, 'villeDepartId' | 'villeArriveeId'> | null {
+  const depart = villeDepart?.trim().toLocaleLowerCase('fr')
+  const arrivee = villeArrivee.trim().toLocaleLowerCase('fr')
+  if (!depart || !arrivee) return null
   const tarif = tarifs.find(candidate =>
     candidate.villeDepart.toLocaleLowerCase('fr') === depart
     && candidate.villeArrivee.toLocaleLowerCase('fr') === arrivee)
-  return tarif ? {
-    fraisFcfa: Math.max(Math.ceil((totalProduitsFcfa * tarif.tauxBps) / 10_000), tarif.minimumFcfa),
-    villeDepartId: tarif.villeDepartId,
-    villeArriveeId: tarif.villeArriveeId,
-    tauxBps: tarif.tauxBps,
-    minimumFcfa: tarif.minimumFcfa,
-  } : null
+  return tarif ? { villeDepartId: tarif.villeDepartId, villeArriveeId: tarif.villeArriveeId } : null
 }

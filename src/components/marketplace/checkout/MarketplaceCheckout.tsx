@@ -104,7 +104,10 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
   const quartierLibre = !quartiers.length || (adresse.quartier !== '' && !quartierSelectionne)
 
   const limitsExceeded = lines.length > 50 || groups.length > 20
-  const groupTotal = (group: DeliveryGroup) => group.lines.reduce((sum, item) => sum + (item.offer?.prixFcfa ?? item.line.price) * item.line.qty, 0)
+  const agencyLines = (group: DeliveryGroup) => group.lines.map(item => ({
+    classificationLivraison: item.classificationLivraison,
+    produitsFcfa: (item.offer?.prixFcfa ?? item.line.price) * item.line.qty,
+  }))
   /** Les frais de la boutique dans ce mode ; `null` s'il n'est pas proposable ici, avec la raison. */
   function feeFor(group: DeliveryGroup, mode: DeliveryMode): { fee: number | null; raison: string } {
     if (mode === 'retrait') return group.adresseRetrait ? { fee: 0, raison: '' } : { fee: null, raison: 'adresse de retrait à venir' }
@@ -112,7 +115,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
       if (!tarifsAgence) return { fee: null, raison: 'chargement du tarif du trajet…' }
       if (!group.ville) return { fee: null, raison: 'ville de la boutique non renseignée' }
       if (!villeLocalite) return { fee: null, raison: 'choisissez une ville d’arrivée dans la liste' }
-      const trajet = fraisAgencePourTrajet(tarifsAgence, group.ville, ville, groupTotal(group))
+      const trajet = fraisAgencePourTrajet(tarifsAgence, group.ville, ville, agencyLines(group))
       return trajet ? { fee: trajet.fraisFcfa, raison: '' } : { fee: null, raison: `aucun tarif actif de ${group.ville} vers ${ville}` }
     }
     if (mode === 'vendeur' && !livrableDans(group, ville)) return { fee: null, raison: `non proposée à ${ville}` }
@@ -123,10 +126,14 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
   }
   function agencyDescription(group: DeliveryGroup) {
     if (!tarifsAgence || !group.ville || !villeLocalite) return feeFor(group, 'agence').raison
-    const trajet = fraisAgencePourTrajet(tarifsAgence, group.ville, ville, groupTotal(group))
+    const trajet = fraisAgencePourTrajet(tarifsAgence, group.ville, ville, agencyLines(group))
     if (!trajet) return feeFor(group, 'agence').raison
-    const minimum = trajet.minimumFcfa > 0 ? ` (minimum ${money(trajet.minimumFcfa)})` : ''
-    return `${group.ville} → ${ville} · ${trajet.tauxBps / 100} %${minimum} · paiement complet à la commande.`
+    const noms: Record<string, string> = { leger: 'léger', lourd: 'lourd', volumineux: 'volumineux', sensible: 'sensible' }
+    const détails = trajet.tarifsParClassification.map(tarif => {
+      const minimum = tarif.minimumFcfa > 0 ? ` (minimum ${money(tarif.minimumFcfa)})` : ''
+      return `${noms[tarif.classification]} ${tarif.tauxBps / 100} %${minimum}`
+    }).join(' · ')
+    return `${group.ville} → ${ville} · ${détails} · paiement complet à la commande.`
   }
   // Le mode retenu : celui choisi s'il est proposable, sinon le premier qui l'est.
   function deliveryMode(group: DeliveryGroup) {
@@ -196,7 +203,7 @@ export function MarketplaceCheckout({ selectedKeys }: { selectedKeys: string[] |
       livraisons: groups.map(group => {
         const mode = deliveryMode(group)
         if (mode !== 'agence') return { boutiqueId: group.id, mode }
-        const trajet = fraisAgencePourTrajet(tarifsAgence ?? [], group.ville, ville, groupTotal(group))!
+        const trajet = fraisAgencePourTrajet(tarifsAgence ?? [], group.ville, ville, agencyLines(group))!
         return {
           boutiqueId: group.id,
           mode,
