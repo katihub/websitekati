@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { MarketplaceText } from '@/lib/language'
-import { getBanners, type PublishedBanner } from '@/lib/banners'
+import { getBanners } from '@/lib/banners'
 import { piecesDuPanel } from '@/lib/carrousel-accueil'
 import { lireAccueilMarketplace, lireCategoriesMarketplace, lireOffresMarketplace, lireOffresSponsorisees } from '@/lib/marketplace-data'
 import { interleaveCategoryProducts } from '@/lib/mixed-category-products'
@@ -23,139 +23,6 @@ import { RayonsAccueil, type RayonAccueil } from './RayonsAccueil'
 import styles from './marketplace-home-v2.module.css'
 
 const POPULAR = [['📱', 'Smartphones'], ['💻', 'Ordinateurs'], ['👗', 'Mode & Vêtements'], ['🛋️', 'Maison & Décoration'], ['🧴', 'Beauté & Soins'], ['🏋️', 'Sports & Fitness'], ['🧸', 'Enfants & Jouets'], ['🍳', 'Électroménager']]
-const PROMOS_KATIMARKET: PublishedBanner[] = [
-  {
-    id: 'katihub-alimentation',
-    href: '/recherche?q=Alimentation',
-    label: 'Vos essentiels du quotidien',
-    description: 'Épicerie et produits alimentaires pour toute la famille.',
-    action: 'Découvrir',
-    tonalite: 'navy',
-    alt: 'Une sélection de produits alimentaires et de première nécessité',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-alimentation.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-alimentation.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-beaute',
-    href: '/recherche?q=Beauté',
-    label: 'Beauté et soins au quotidien',
-    description: 'Des soins pour le visage et le corps.',
-    action: 'Découvrir',
-    tonalite: 'navy',
-    alt: 'Une sélection de soins pour le corps et le visage',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-beaute-soins.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-beaute-soins.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-bricolage',
-    href: '/recherche?q=Bricolage',
-    label: 'Tous vos projets prennent vie',
-    description: 'Outillage, peinture et matériaux pour vos travaux.',
-    action: 'Découvrir',
-    tonalite: 'light',
-    alt: 'Des outils et matériaux pour le bricolage et la construction',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-bricolage.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-bricolage.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-mode',
-    href: '/recherche?q=Mode',
-    label: 'Le style qui vous ressemble',
-    description: 'Mode, chaussures et accessoires pour toutes vos envies.',
-    action: 'Découvrir',
-    tonalite: 'light',
-    alt: 'Une sélection de vêtements, chaussures et accessoires de mode',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-mode-accessoires.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-mode-accessoires.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-electromenager',
-    href: '/recherche?q=Électroménager',
-    label: 'Équipez votre maison',
-    description: 'Le petit électroménager utile au quotidien.',
-    action: 'Découvrir',
-    tonalite: 'light',
-    alt: 'Une sélection de petit électroménager pour la maison',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-electromenager.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-electromenager.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-electronique',
-    href: '/recherche?q=Électronique',
-    label: 'Restez connecté partout',
-    description: 'Téléphones, audio et accessoires pour rester connecté.',
-    action: 'Découvrir',
-    tonalite: 'orange',
-    alt: 'Un smartphone, une enceinte et un casque audio',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-electronique.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-electronique.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-informatique',
-    href: '/recherche?q=Informatique',
-    label: 'Tout pour votre espace de travail',
-    description: 'Ordinateurs, imprimantes et équipements informatiques.',
-    action: 'Découvrir',
-    tonalite: 'navy',
-    alt: 'Des ordinateurs et une imprimante pour le travail',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-informatique.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-informatique.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-bien-etre',
-    href: '/recherche?q=Bien-être',
-    label: 'Prenez soin de vous',
-    description: 'Bien-être, relaxation et soins à domicile.',
-    action: 'Découvrir',
-    tonalite: 'light',
-    alt: 'Des appareils et produits dédiés au bien-être',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-bien-etre.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-bien-etre.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-energie',
-    href: '/recherche?q=Énergie solaire',
-    label: 'Passez à l’énergie solaire',
-    description: 'Équipements solaires et solutions d’autonomie énergétique.',
-    action: 'Découvrir',
-    tonalite: 'light',
-    alt: 'Des panneaux solaires, un régulateur et une batterie',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-energie-solaire.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-energie-solaire.jpeg', largeur: 1333, hauteur: 444 },
-  },
-  {
-    id: 'katihub-securite',
-    href: '/recherche?q=Sécurité et Surveillance',
-    label: 'Protégez ce qui compte',
-    description: 'Caméras et solutions de vidéosurveillance.',
-    action: 'Découvrir',
-    tonalite: 'navy',
-    alt: 'Des caméras et un système complet de vidéosurveillance',
-    focus: 50,
-    emplacement: 'promo',
-    large: { url: '/promo-securite-surveillance.jpeg', largeur: 1333, hauteur: 444 },
-    mobile: { url: '/promo-securite-surveillance.jpeg', largeur: 1333, hauteur: 444 },
-  },
-]
-const ORDRE_PROMOS_ACCUEIL = ['katihub-alimentation', 'katihub-beaute', 'katihub-bricolage', 'katihub-mode', 'katihub-electromenager', 'katihub-electronique', 'katihub-informatique', 'katihub-bien-etre', 'katihub-energie', 'katihub-securite'] as const
 function SectionHead({ title, href, label = <MarketplaceText id="viewAll" /> }: { title: ReactNode; href: string; label?: ReactNode }) {
   return <header className={styles.sectionHead}><h2>{title}</h2><Link href={href}>{label}<span>→</span></Link></header>
 }
@@ -183,23 +50,14 @@ export async function MarketplaceHome() {
   const best = offres.slice(0, 20)
   const mixedCategoryProducts = interleaveCategoryProducts(groupesCategories, 18)
   const fresh = [...offres].reverse().slice(0, 6)
-  // Les promotions du panel restent prioritaires. Tant qu'aucune n'est
-  // publiée, cette sélection KatiMarket évite de recréer un grand vide sous les
-  // engagements sans réintroduire les anciennes créations hors charte.
-  const promosAccueil = [
-    ...bannieres.promos,
-    ...ORDRE_PROMOS_ACCUEIL
-      .map((id) => PROMOS_KATIMARKET.find((promo) => promo.id === id))
-      .filter((promo): promo is PublishedBanner => promo !== undefined)
-      .filter((promo) => !bannieres.promos.some((publiee) => String(publiee.id) === String(promo.id))),
-  ]
+  const promosAccueil = bannieres.promos
   const mediasAccueil = bannieres.mediasAccueil
   return <div className={styles.page}>
     <div className={`${styles.shell} ${styles.commerceGrid}`}>
       <MarketplaceCategoryMenu rayons={rayonsMenu} />
       <div className={styles.centerStage}>
         <MarketplaceHeroCarousel bannieres={piecesDuPanel(bannieres.principales)} />
-        <PromosCarrousel promos={promosAccueil} afficherLibelles={!bannieres.promos.length} />
+        {promosAccueil.length ? <PromosCarrousel promos={promosAccueil} afficherLibelles={!bannieres.promos.length} /> : null}
         <AccueilMediaRail medias={mediasAccueil} />
       </div>
       <aside className={styles.promoRail} aria-label="Publicité et engagements KatiMarket">
