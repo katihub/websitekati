@@ -136,11 +136,22 @@ export interface CategorieArbre {
   sousCategories: CategorieArbre[]
 }
 
+function normaliserArbreCategories(categories: CategorieArbre[]): CategorieArbre[] {
+  return categories.map((categorie) => ({
+    ...categorie,
+    sousCategories: normaliserArbreCategories(
+      Array.isArray(categorie.sousCategories) ? categorie.sousCategories : [],
+    ),
+  }))
+}
+
 /** Vide quand l'API ne repond pas : le menu se replie alors sur « Toutes les categories ». */
 export async function lireCategoriesMarketplace(): Promise<CategorieArbre[]> {
   try {
     const reponse = await fetch(`${BASE}/v1/marketplace/categories`, { headers: entetesLectureCommune(), next: { revalidate: 300 } })
-    return reponse.ok ? await reponse.json() as CategorieArbre[] : []
+    return reponse.ok
+      ? normaliserArbreCategories(await reponse.json() as CategorieArbre[])
+      : []
   } catch {
     return []
   }
