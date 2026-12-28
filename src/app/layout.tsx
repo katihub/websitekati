@@ -58,7 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="fr" className={`${inter.variable} ${roboto.variable}`}>
       <head>
         <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-VRKCEPMT7C"
+          src="https://www.googletagmanager.com/gtag/js?id=AW-18638337257"
           strategy="beforeInteractive"
         />
         <Script id="google-analytics" strategy="beforeInteractive">
