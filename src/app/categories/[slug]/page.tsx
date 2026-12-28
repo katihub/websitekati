@@ -20,6 +20,7 @@ async function trouver(slug: string): Promise<{ categorie: CategorieArbre; paren
     }
     return null
   }
+
   const trouvee = chercher(arbre, null)
   if (!trouvee) return null
   return {
