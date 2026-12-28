@@ -10,14 +10,23 @@ import { lireCategoriesMarketplace, type CategorieArbre } from '@/lib/marketplac
  * ses sous-categories pour affiner, et le chemin qui y mene.
  */
 
-async function trouver(slug: string): Promise<{ categorie: { nom: string; slug: string }; parent: CategorieArbre | null; sous: CategorieArbre['sousCategories']; garantie: string | null } | null> {
+async function trouver(slug: string): Promise<{ categorie: CategorieArbre; parent: CategorieArbre | null; sous: CategorieArbre['sousCategories']; garantie: string | null } | null> {
   const arbre = await lireCategoriesMarketplace()
-  for (const racine of arbre) {
-    if (racine.slug === slug) return { categorie: racine, parent: null, sous: racine.sousCategories, garantie: racine.garantie.mois ? racine.garantie.libelle : null }
-    const sous = racine.sousCategories.find((s) => s.slug === slug)
-    if (sous) return { categorie: sous, parent: racine, sous: [], garantie: sous.garantie.mois ? sous.garantie.libelle : null }
+  function chercher(categories: CategorieArbre[], parent: CategorieArbre | null): { categorie: CategorieArbre; parent: CategorieArbre | null } | null {
+    for (const categorie of categories) {
+      if (categorie.slug === slug) return { categorie, parent }
+      const trouvee = chercher(categorie.sousCategories, categorie)
+      if (trouvee) return trouvee
+    }
+    return null
   }
-  return null
+  const trouvee = chercher(arbre, null)
+  if (!trouvee) return null
+  return {
+    ...trouvee,
+    sous: trouvee.categorie.sousCategories,
+    garantie: trouvee.categorie.garantie.mois ? trouvee.categorie.garantie.libelle : null,
+  }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

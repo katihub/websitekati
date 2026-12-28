@@ -133,7 +133,7 @@ export interface CategorieArbre {
   nom: string
   slug: string
   garantie: { mois: number; libelle: string }
-  sousCategories: Array<{ id: string; nom: string; slug: string; garantie: { mois: number; libelle: string }; sousCategories: Array<{ id: string; nom: string; slug: string; garantie: { mois: number; libelle: string } }> }>
+  sousCategories: CategorieArbre[]
 }
 
 /** Vide quand l'API ne repond pas : le menu se replie alors sur « Toutes les categories ». */
