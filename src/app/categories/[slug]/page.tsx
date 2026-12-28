@@ -15,7 +15,7 @@ async function trouver(slug: string): Promise<{ categorie: CategorieArbre; paren
   function chercher(categories: CategorieArbre[], parent: CategorieArbre | null): { categorie: CategorieArbre; parent: CategorieArbre | null } | null {
     for (const categorie of categories) {
       if (categorie.slug === slug) return { categorie, parent }
-      const trouvee = chercher(categorie.sousCategories, categorie)
+      const trouvee = chercher(categorie.sousCategories ?? [], categorie)
       if (trouvee) return trouvee
     }
     return null
@@ -25,7 +25,7 @@ async function trouver(slug: string): Promise<{ categorie: CategorieArbre; paren
   if (!trouvee) return null
   return {
     ...trouvee,
-    sous: trouvee.categorie.sousCategories,
+    sous: trouvee.categorie.sousCategories ?? [],
     garantie: trouvee.categorie.garantie.mois ? trouvee.categorie.garantie.libelle : null,
   }
 }
