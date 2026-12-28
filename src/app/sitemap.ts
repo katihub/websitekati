@@ -26,10 +26,7 @@ function url(chemin: string) {
 function slugsCategories(categories: readonly CategorieArbre[]): string[] {
   return categories.flatMap((categorie) => [
     categorie.slug,
-    ...categorie.sousCategories.flatMap((sousCategorie) => [
-      sousCategorie.slug,
-      ...sousCategorie.sousCategories.map((enfant) => enfant.slug),
-    ]),
+    ...slugsCategories(categorie.sousCategories),
   ])
 }
 
